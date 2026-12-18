@@ -4,9 +4,17 @@ document.addEventListener('alpine:init', () => {
         newEmail: '',
         newPassword: '',
         equityOwners: ['Owner 1', 'Owner 2', 'Owner 3', 'Owner 4'],
+        emailReminderSettings: {
+            enabled: false, fromName: 'Trusted Friends Ventures Limited',
+            fromEmail: '', replyTo: '', ccEmails: [],
+            companyName: 'Trusted Friends Ventures Limited',
+            signature: 'Regards, Collections Department'
+        },
+        ccEmailsInput: '',
         init() {
             this.loadUsers();
             this.loadEquityOwners();
+            this.loadEmailReminderSettings();
         },
         async loadUsers() {
             const snapshot = await db.collection('users').get();
@@ -27,6 +35,49 @@ document.addEventListener('alpine:init', () => {
                 window.dispatchEvent(new CustomEvent('equity-owners-updated'));
             } catch (error) {
                 showToast('Error: ' + error.message, 'error');
+            }
+        },
+
+        async loadEmailReminderSettings() {
+            try {
+                const snap = await db.collection('settings').doc('emailReminders').get();
+                if (snap.exists) {
+                    const data = snap.data();
+                    this.emailReminderSettings = { ...this.emailReminderSettings, ...data };
+                    this.ccEmailsInput = (data.ccEmails || []).join(', ');
+                }
+            } catch (error) {
+                console.error('Unable to load email reminder settings:', error);
+                showToast('Unable to load email reminder settings.', 'error');
+            }
+        },
+        async saveEmailReminderSettings() {
+            try {
+                const email = String(this.emailReminderSettings.fromEmail || '').trim();
+                if (!email) {
+                    showToast('Enter a valid sender email address.', 'error');
+                    return;
+                }
+                const ccEmails = String(this.ccEmailsInput || '').split(',')
+                    .map(value => value.trim()).filter(Boolean);
+                if (ccEmails.some(value => !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value))) {
+                    showToast('One or more CC email addresses are invalid.', 'error');
+                    return;
+                }
+                const payload = {
+                    ...this.emailReminderSettings,
+                    fromEmail: email,
+                    replyTo: String(this.emailReminderSettings.replyTo || '').trim(),
+                    ccEmails,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    updatedBy: auth.currentUser ? auth.currentUser.uid : null
+                };
+                await db.collection('settings').doc('emailReminders').set(payload, { merge: true });
+                this.emailReminderSettings = { ...this.emailReminderSettings, ...payload };
+                showToast('Email reminder settings saved. Configure SMTP secrets in Firebase before enabling live delivery.');
+            } catch (error) {
+                console.error('Saving reminder settings failed:', error);
+                showToast('Unable to save email reminder settings: ' + error.message, 'error');
             }
         },
         async createUser() {
