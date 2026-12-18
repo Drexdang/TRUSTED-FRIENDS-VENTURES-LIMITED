@@ -4,6 +4,7 @@ document.addEventListener('alpine:init', () => {
         otherIncome: [],
         equityTransactions: [],
         showAllEquityTransactions: false,
+        showAllOwnerTransactions: false,
         activeTab: 'expenses',
         expenseForm: { category: '', amount: '', date: new Date().toISOString().split('T')[0], description: '' },
         incomeForm: { category: '', amount: '', date: new Date().toISOString().split('T')[0], description: '' },
@@ -212,6 +213,7 @@ document.addEventListener('alpine:init', () => {
 
         viewOwner(owner) {
             this.selectedOwner = owner;
+            this.showAllOwnerTransactions = false;
             this.showOwnerDetail = true;
         },
 
