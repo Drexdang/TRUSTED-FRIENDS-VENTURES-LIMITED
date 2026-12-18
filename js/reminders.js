@@ -5,8 +5,32 @@ document.addEventListener('alpine:init', () => {
         loading: true,
         error: '',
         unsubscribeLoans: null,
+        authChangedHandler: null,
 
         init() {
+            // The navigation is mounted before login. Do not query Firestore
+            // until Firebase confirms an authenticated user.
+            this.authChangedHandler = event => {
+                this.startListening(event.detail && event.detail.user);
+            };
+            window.addEventListener('auth-changed', this.authChangedHandler);
+            this.startListening(auth.currentUser);
+        },
+
+        startListening(user) {
+            if (this.unsubscribeLoans) {
+                this.unsubscribeLoans();
+                this.unsubscribeLoans = null;
+            }
+            this.overdueLoans = [];
+            this.error = '';
+
+            if (!user) {
+                this.loading = false;
+                return;
+            }
+
+            this.loading = true;
             this.unsubscribeLoans = db.collection('loans').onSnapshot(snapshot => {
                 this.loading = false;
                 this.error = '';
@@ -26,7 +50,7 @@ document.addEventListener('alpine:init', () => {
             }, error => {
                 this.loading = false;
                 this.error = error && error.code === 'permission-denied'
-                    ? 'You do not have permission to read loan reminders. Check Firestore rules.'
+                    ? 'Access denied by Firestore rules. Verify the signed-in user has permission to read loans.'
                     : 'Unable to load reminders. Check your connection and database permissions.';
                 console.error('Loan reminder listener failed:', error);
                 this.overdueLoans = [];
@@ -35,6 +59,9 @@ document.addEventListener('alpine:init', () => {
 
         destroy() {
             if (this.unsubscribeLoans) this.unsubscribeLoans();
+            if (this.authChangedHandler) {
+                window.removeEventListener('auth-changed', this.authChangedHandler);
+            }
         },
 
         toDate(value) {
