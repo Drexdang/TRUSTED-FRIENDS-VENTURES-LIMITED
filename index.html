@@ -792,10 +792,10 @@
                     </tbody><tfoot class="bg-gray-50 font-semibold"><tr><td colspan="4" class="p-2 text-right">Filtered Total</td><td class="p-2 text-right" x-text="formatMoney(filteredTotal)"></td><td colspan="2"></td></tr></tfoot></table></div>
                 <div class="bg-white p-6 rounded shadow">
                     <h2 class="text-xl font-semibold mb-3">Individual Borrower Installment Statement</h2>
-                    <p class="text-sm text-gray-600 mb-3">Search a borrower's name to view every installment receipt recorded for that person.</p>
+                    <p class="text-sm text-gray-600 mb-3">Search borrower names from the loan register. The statement combines installment receipts linked to every loan held by that borrower.</p>
                     <div class="flex flex-wrap gap-2 items-start mb-3">
                         <div class="relative flex-1 min-w-64">
-                            <input type="search" x-model="personSearch" placeholder="Search borrower name..." class="w-full border rounded p-2">
+                            <input type="search" x-model="personSearch" @input="selectedPersonName = ''; showPersonReport = false" @keydown.enter.prevent="previewPersonReport()" placeholder="Type borrower name, then select a result..." class="w-full border rounded p-2">
                             <div x-show="personSearchResults.length > 0 && !selectedPersonName" class="absolute z-20 bg-white border rounded shadow w-full max-h-52 overflow-y-auto">
                                 <template x-for="name in personSearchResults" :key="name"><button type="button" @click="selectPersonReport(name)" class="block text-left w-full p-2 hover:bg-indigo-50 border-b" x-text="name"></button></template>
                             </div>
