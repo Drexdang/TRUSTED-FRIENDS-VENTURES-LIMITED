@@ -1,0 +1,34 @@
+name: Validate loan management application
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          set -e
+          for file in js/*.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+      - name: Verify application script references
+        run: |
+          set -e
+          for file in js/firebase.js js/utils.js js/auth.js js/reminders.js js/loans.js js/installments.js js/reports.js js/admin.js js/app.js; do
+            grep -Fq "src=\"$file\"" index.html || {
+              echo "Missing script reference: $file"
+              exit 1
+            }
+          done
