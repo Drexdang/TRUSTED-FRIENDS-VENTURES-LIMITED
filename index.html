@@ -676,6 +676,7 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div><label>Name *</label><input type="text" x-model="formData.name" required class="w-full border p-2 rounded"></div>
                             <div><label>Phone</label><input type="text" x-model="formData.phone" class="w-full border p-2 rounded"></div>
+                            <div><label>Email Address (for automatic reminders)</label><input type="email" x-model="formData.email" placeholder="borrower@example.com" class="w-full border p-2 rounded"></div>
                             <div><label>Address</label><input type="text" x-model="formData.address" class="w-full border p-2 rounded"></div>
                             <div><label>ID Type</label><select x-model="formData.idType" class="w-full border p-2 rounded">
                                 <option>National ID</option>
@@ -1496,6 +1497,40 @@
         <template x-if="page === 'admin'">
             <div x-data="admin" x-init="init" class="space-y-6">
                 <h1 class="text-3xl font-bold">Admin Controls</h1>
+                <!-- Automated Loan Email Reminder Settings -->
+                <div class="bg-white p-6 rounded shadow border-l-4 border-green-700">
+                    <h2 class="text-xl font-bold mb-2 text-green-800">Email Reminder Settings</h2>
+                    <p class="text-sm text-gray-600 mb-4">Configure the company sender address and optional copy recipients. SMTP credentials are configured securely in Firebase Functions Secret Manager, never in this page.</p>
+                    <form @submit.prevent="saveEmailReminderSettings" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <label class="block">Company / Sender Name
+                            <input type="text" x-model="emailReminderSettings.fromName" class="w-full border p-2 rounded" placeholder="Trusted Friends Ventures Limited">
+                        </label>
+                        <label class="block">Sender Email Address *
+                            <input type="email" x-model="emailReminderSettings.fromEmail" class="w-full border p-2 rounded" placeholder="collections@yourcompany.com" required>
+                        </label>
+                        <label class="block">Reply-to Email
+                            <input type="email" x-model="emailReminderSettings.replyTo" class="w-full border p-2 rounded" placeholder="Optional">
+                        </label>
+                        <label class="block">CC Email Addresses (comma-separated)
+                            <input type="text" x-model="ccEmailsInput" class="w-full border p-2 rounded" placeholder="manager@company.com, accounts@company.com">
+                        </label>
+                        <label class="block md:col-span-2">Company Name in Email
+                            <input type="text" x-model="emailReminderSettings.companyName" class="w-full border p-2 rounded" placeholder="Trusted Friends Ventures Limited">
+                        </label>
+                        <label class="block md:col-span-2">Email Sign-off
+                            <input type="text" x-model="emailReminderSettings.signature" class="w-full border p-2 rounded" placeholder="Regards, Collections Department">
+                        </label>
+                        <label class="flex items-center gap-2 md:col-span-2">
+                            <input type="checkbox" x-model="emailReminderSettings.enabled">
+                            <span class="font-semibold">Enable automatic 30-, 60- and 90-day overdue reminders (from 1 January 2027)</span>
+                        </label>
+                        <div class="md:col-span-2">
+                            <button type="submit" class="bg-green-700 hover:bg-green-800 text-white px-5 py-2 rounded">Save Email Settings</button>
+                            <p class="text-xs text-gray-500 mt-2">Reminders are sent only to linked borrowers with a saved email address and a remaining balance. Each milestone is logged to prevent repeat emails.</p>
+                        </div>
+                    </form>
+                </div>
+
                 
                 <!-- User Management -->
                 <div class="bg-white p-6 rounded shadow">
