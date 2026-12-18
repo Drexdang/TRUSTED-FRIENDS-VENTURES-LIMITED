@@ -5,6 +5,7 @@ document.addEventListener('alpine:init', () => {
         page: 'dashboard',
         loginEmail: '',
         loginPassword: '',
+        resetBusy: false,
         init() {
             this.user = auth.currentUser;
             if (this.user) {
@@ -22,6 +23,12 @@ document.addEventListener('alpine:init', () => {
         },
         async login() {
             await login(this.loginEmail, this.loginPassword);
+        },
+        async forgotPassword() {
+            if (this.resetBusy) return;
+            this.resetBusy = true;
+            try { await sendPasswordReset(this.loginEmail); }
+            finally { this.resetBusy = false; }
         },
         logout() {
             logout();
