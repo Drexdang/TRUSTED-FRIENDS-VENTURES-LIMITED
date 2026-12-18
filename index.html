@@ -566,8 +566,7 @@
                                 <th>Interest</th>
                                 <th>Auto Penalty</th>
                                 <th>Manual Penalty</th>
-                                <th>Paid</th>
-                                <th>Installments</th>
+                                <th>Total Paid (Including Installments)</th>
                                 <th>Total</th>
                                 <th>Balance</th>
                                 <th>Actions</th>
@@ -586,8 +585,7 @@
                                     <td x-text="formatCurrency(loan.interest)"></td>
                                     <td x-text="formatCurrency(loan.auto_penalty || 0)"></td>
                                     <td x-text="formatCurrency(loan.manual_penalty || 0)"></td>
-                                    <td x-text="formatCurrency(loan.amt_remitted)"></td>
-                                    <td x-text="formatCurrency(loan.installment_total || 0)"></td>
+                                    <td x-text="formatCurrency(loan.amt_remitted ?? loan.opening_paid ?? 0)"></td>
                                     <td x-text="formatCurrency(loan.g_total)"></td>
                                     <td x-text="formatCurrency(loan.balance)"></td>
                                     <td>
