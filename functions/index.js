@@ -12,7 +12,7 @@ const SMTP_PORT = defineSecret('SMTP_PORT');
 const SMTP_USER = defineSecret('SMTP_USER');
 const SMTP_PASS = defineSecret('SMTP_PASS');
 
-const POLICY_START = new Date('2027-01-01T00:00:00.000Z');
+// Loan issue dates are stored from date-only inputs in UTC. The policy cutoff is 1 Jan 2027.
 const REMINDER_MILESTONES = [30, 60, 90];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -131,7 +131,7 @@ exports.processLoanReminders = onSchedule({
     const loan = doc.data();
     const issueDate = asDate(loan.date);
     const dueDate = getDueDate(loan);
-    if (!issueDate || issueDate < POLICY_START || !dueDate) { skipped++; continue; }
+    if (!issueDate || issueDate.getTime() < Date.UTC(2027, 0, 1) || !dueDate) { skipped++; continue; }
 
     let balance = Number(loan.balance || 0);
     if (balance <= 0.005) { skipped++; continue; }
@@ -149,7 +149,7 @@ exports.processLoanReminders = onSchedule({
 
     const logRef = db.collection('emailReminderLogs').doc(`${doc.id}_${milestoneDays}`);
     const logSnap = await logRef.get();
-    if (logSnap.exists) { skipped++; continue; }
+    if (logSnap.exists && logSnap.data().status !== 'failed') { skipped++; continue; }
 
     const borrowerId = loan.borrowerId;
     if (!borrowerId) { logger.warn('Loan has no linked borrower; reminder skipped.', { loanId: doc.id }); skipped++; continue; }
@@ -162,11 +162,12 @@ exports.processLoanReminders = onSchedule({
     try {
       await db.runTransaction(async tx => {
         const existing = await tx.get(logRef);
-        if (existing.exists) throw new Error('REMINDER_ALREADY_RESERVED');
-        tx.create(logRef, {
+        if (existing.exists && existing.data().status !== 'failed') throw new Error('REMINDER_ALREADY_RESERVED');
+        tx.set(logRef, {
           loanId: doc.id, borrowerId, milestoneDays, recipient: to,
-          status: 'sending', createdAt: admin.firestore.FieldValue.serverTimestamp()
-        });
+          status: 'sending', error: admin.firestore.FieldValue.delete(),
+          createdAt: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
       });
     } catch (e) {
       if (e.message === 'REMINDER_ALREADY_RESERVED') { skipped++; continue; }
@@ -191,7 +192,7 @@ exports.processLoanReminders = onSchedule({
       sent++;
     } catch (error) {
       await logRef.update({ status: 'failed', error: String(error.message || error), failedAt: admin.firestore.FieldValue.serverTimestamp() });
-      logger.error('Loan reminder email failed.', { loanId: doc.id, milestoneDays: daysOverdue, error });
+      logger.error('Loan reminder email failed.', { loanId: doc.id, milestoneDays, error });
     }
   }
   logger.info('Loan reminder run completed.', { sent, skipped });
