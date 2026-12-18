@@ -72,6 +72,24 @@ document.addEventListener('alpine:init', () => {
             return this.loans.reduce((sum, loan) => sum + Math.max(Number(loan.balance || 0), 0), 0);
         },
 
+        get loanSummaries() {
+            return this.loans.map(loan => {
+                const loanPayments = this.payments.filter(payment => payment.loanId === loan.id);
+                const installmentPaid = loanPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+                const openingPaid = loan.opening_paid !== undefined
+                    ? Number(loan.opening_paid || 0)
+                    : Math.max(Number(loan.amt_remitted || 0) - installmentPaid, 0);
+                return {
+                    id: loan.id,
+                    sn: loan.sn,
+                    customerName: loan.names || '',
+                    installmentPaid,
+                    totalPaid: openingPaid + installmentPaid,
+                    outstanding: Math.max(Number(loan.balance || 0), 0)
+                };
+            }).sort((a, b) => Number(a.sn || 0) - Number(b.sn || 0));
+        },
+
         get selectedLoanBalance() {
             if (!this.selectedLoan) return 0;
             const loan = this.selectedLoan;
@@ -191,11 +209,16 @@ document.addEventListener('alpine:init', () => {
                 });
 
                 if (typeof logAudit === 'function') {
-                    await logAudit('CREATE', 'installments', paymentRef.id, {
-                        loanId: loan.id,
-                        loanSN: loan.sn,
-                        amount: paymentAmount
-                    });
+                    try {
+                        await logAudit('CREATE', 'installments', paymentRef.id, {
+                            loanId: loan.id,
+                            loanSN: loan.sn,
+                            amount: paymentAmount
+                        });
+                    } catch (auditError) {
+                        console.error('Installment audit logging failed:', auditError);
+                        showToast('Payment saved, but the audit log could not be written. Notify the administrator.', 'error');
+                    }
                 }
                 showToast('Installment payment saved successfully. A separate account entry has been created.');
                 this.amount = '';
