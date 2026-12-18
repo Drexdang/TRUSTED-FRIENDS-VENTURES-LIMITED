@@ -73,6 +73,12 @@
         body:has(.login-shell){background:#081a2d!important}
         nav[x-show="user"]{background:linear-gradient(110deg,#0a2038 0%,#123e65 55%,#176b91 100%)!important;padding:18px 22px!important;box-shadow:0 12px 35px #0b25402b!important;position:relative;z-index:20}
         nav h1{letter-spacing:-.04em} nav button{transition:all .22s ease}
+        nav .app-header-row{position:relative;min-height:76px}
+        nav .app-brand-header{width:100%;}
+        nav .app-brand-header h1{font-size:clamp(1.5rem,2.5vw,2rem);line-height:1.2;letter-spacing:-.025em;text-align:center;font-weight:800}
+        nav .app-brand-header p{text-align:center;margin-top:4px}
+        nav .app-header-actions{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+        @media(max-width:640px){nav .app-header-row{min-height:94px;padding-bottom:42px}nav .app-brand-header{gap:8px}nav .app-brand-header img{height:40px}nav .app-brand-header h1{font-size:clamp(1.2rem,5vw,1.55rem)}nav .app-header-actions{top:auto;right:0;bottom:0;transform:none}}
         nav button:hover{transform:translateY(-1px)}
         nav .flex.flex-wrap.gap-2.mt-2{gap:7px!important;margin-top:18px!important}
         nav .flex.flex-wrap.gap-2.mt-2 button{border:1px solid #ffffff20;border-radius:10px;padding:9px 13px!important;color:#eaf5ff}
@@ -353,15 +359,15 @@
     <!-- Navigation Bar -->
     <nav class="bg-indigo-600 text-white p-4 shadow-lg" x-show="user">
         <div class="container mx-auto">
-            <div class="flex flex-col md:flex-row md:justify-between md:items-center space-y-2 md:space-y-0">
-                <div class="flex items-center space-x-2">
-                    <img src="logo.jpg" alt="Logo" class="h-10 w-auto" onerror="this.style.display='none'">
+            <div class="app-header-row relative flex items-center justify-center min-h-[64px]">
+                <div class="app-brand-header flex items-center justify-center gap-3 text-center">
+                    <img src="logo.jpg" alt="Logo" class="h-12 w-auto" onerror="this.style.display='none'">
                     <div>
                         <h1 class="text-2xl font-bold">💰 Trusted Friends Ventures Limited</h1>
                         <p class="text-xs text-indigo-200">RC: 9384125</p>
                     </div>
                 </div>
-                <div class="flex items-center space-x-2">
+                <div class="app-header-actions flex items-center space-x-2">
                     <!-- Live in-app overdue loan notifications -->
                     <div x-data="reminders" x-init="init" class="relative inline-block">
                         <button type="button" @click="showReminders = !showReminders" class="relative p-2 rounded hover:bg-indigo-700" aria-label="Loan payment notifications">
