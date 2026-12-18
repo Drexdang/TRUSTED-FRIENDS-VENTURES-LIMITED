@@ -329,6 +329,91 @@ document.addEventListener('alpine:init', () => {
             return '"' + text.replace(/"/g, '""') + '"';
         },
 
+        exportPersonPDF() {
+            if (!this.showPersonReport || !this.selectedPersonName) {
+                showToast('Preview a borrower statement before downloading the PDF.', 'error');
+                return;
+            }
+            const payments = this.selectedPersonPayments;
+            if (!payments.length) {
+                showToast('There are no installment payments to include in this statement.', 'error');
+                return;
+            }
+            if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
+                showToast('PDF library is unavailable. Refresh the page and try again.', 'error');
+                return;
+            }
+
+            try {
+                const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const generatedAt = new Date();
+                const safeName = this.selectedPersonName
+                    .normalize('NFKD')
+                    .replace(/[^a-z0-9]+/gi, '-')
+                    .replace(/^-+|-+$/g, '')
+                    .toLowerCase() || 'borrower';
+
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(16);
+                doc.text('TRUSTED FRIENDS VENTURES LIMITED', 14, 16);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(12);
+                doc.text('Individual Borrower Installment Statement', 14, 24);
+                doc.setFontSize(10);
+                doc.text('Borrower: ' + this.selectedPersonName, 14, 32);
+                doc.text('Generated: ' + generatedAt.toLocaleString('en-NG'), 14, 39);
+                doc.text('Number of payments: ' + payments.length, 14, 46);
+                doc.setFont('helvetica', 'bold');
+                doc.text('Total received: NGN ' + Number(this.selectedPersonTotal || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), pageWidth - 14, 46, { align: 'right' });
+
+                const body = payments.map(payment => [
+                    this.formatDate(payment.date),
+                    String(payment.receiptNo || payment.id || ''),
+                    String(payment.loanSN || ''),
+                    'NGN ' + Number(payment.amount || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                    String(payment.reference || ''),
+                    String(payment.receivedByEmail || '')
+                ]);
+
+                if (typeof doc.autoTable !== 'function') {
+                    showToast('PDF table extension is unavailable. Refresh the page and try again.', 'error');
+                    return;
+                }
+
+                doc.autoTable({
+                    startY: 53,
+                    head: [['Payment Date', 'Receipt No.', 'Loan SN', 'Amount (NGN)', 'Reference', 'Received By']],
+                    body,
+                    foot: [[
+                        { content: 'TOTAL RECEIVED', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
+                        { content: 'NGN ' + Number(this.selectedPersonTotal || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), styles: { fontStyle: 'bold', halign: 'right' } },
+                        { content: '', colSpan: 2 }
+                    ]],
+                    showFoot: 'lastPage',
+                    styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' },
+                    headStyles: { fillColor: [49, 46, 129], textColor: 255, fontStyle: 'bold' },
+                    footStyles: { fillColor: [238, 242, 255], textColor: [31, 41, 55] },
+                    margin: { left: 14, right: 14 }
+                });
+
+                const pageCount = doc.internal.getNumberOfPages();
+                for (let page = 1; page <= pageCount; page++) {
+                    doc.setPage(page);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(8);
+                    doc.text('Trusted Friends Ventures Limited | Borrower Installment Statement', 14, doc.internal.pageSize.getHeight() - 8);
+                    doc.text('Page ' + page + ' of ' + pageCount, pageWidth - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' });
+                }
+
+                doc.save('installment-statement-' + safeName + '.pdf');
+                showToast('Borrower installment statement PDF generated.');
+            } catch (error) {
+                console.error('Borrower installment PDF export failed:', error);
+                showToast('Unable to generate PDF: ' + (error && error.message ? error.message : 'Unknown error'), 'error');
+            }
+        },
+
         exportCSV() {
             const rows = [
                 ['Payment Date', 'Receipt No.', 'Loan SN', 'Customer', 'Amount (NGN)', 'Reference', 'Notes', 'Received By', 'Account'],
