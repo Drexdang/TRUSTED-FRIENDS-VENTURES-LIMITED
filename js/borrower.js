@@ -5,6 +5,7 @@ document.addEventListener('alpine:init', () => {
         formData: {
             name: '',
             phone: '',
+            email: '',
             address: '',
             idNumber: '',
             idType: 'National ID',
@@ -70,6 +71,7 @@ document.addEventListener('alpine:init', () => {
             this.formData = {
                 name: '',
                 phone: '',
+                email: '',
                 address: '',
                 idNumber: '',
                 idType: 'National ID',
