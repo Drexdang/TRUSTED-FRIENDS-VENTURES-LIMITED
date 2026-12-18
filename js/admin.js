@@ -60,7 +60,7 @@ document.addEventListener('alpine:init', () => {
                 }
                 const ccEmails = String(this.ccEmailsInput || '').split(',')
                     .map(value => value.trim()).filter(Boolean);
-                if (ccEmails.some(value => !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value))) {
+                if (ccEmails.some(value => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) {
                     showToast('One or more CC email addresses are invalid.', 'error');
                     return;
                 }
