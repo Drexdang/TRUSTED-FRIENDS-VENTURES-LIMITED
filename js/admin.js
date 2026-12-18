@@ -54,7 +54,7 @@ document.addEventListener('alpine:init', () => {
                 await db.collection('users').doc(userCred.user.uid).set({
                     uid: userCred.user.uid,
                     email,
-                    role: 'admin',
+                    role: 'staff',
                     createdAt: firebase.firestore.FieldValue.serverTimestamp(),
                     createdBy: auth.currentUser ? auth.currentUser.uid : null
                 });
