@@ -190,6 +190,36 @@
         body [x-show="user"] .text-slate-600{
             color:#475569!important;
         }
+        /* Improve contrast for module headings and subsection navigation tabs. */
+        body [x-show="user"] h1,
+        body [x-show="user"] h2,
+        body [x-show="user"] h3,
+        body [x-show="user"] h4{
+            color:#102b46!important;
+        }
+        body [x-show="user"] [x-show="page"] h1,
+        body [x-show="user"] [x-show="activeTab"] h2,
+        body [x-show="user"] [x-show="activeReport"] h2{
+            color:#102b46!important;
+        }
+        /* Tab labels in Expenses/Income/Equity and Reports remain legible
+           whether selected or not, without changing action-button colours. */
+        body [x-show="user"] button:not(.bg-indigo-600):not(.bg-blue-600):not(.bg-green-600):not(.bg-red-500):not(.bg-red-600):not(.login-submit){
+            color:#173b59;
+        }
+        body [x-show="user"] button.font-bold,
+        body [x-show="user"] button[class*="border-b-2"]{
+            color:#0b4f7c!important;
+            font-weight:750!important;
+        }
+        body [x-show="user"] .text-gray-400,
+        body [x-show="user"] .text-gray-500,
+        body [x-show="user"] .text-gray-600,
+        body [x-show="user"] .text-slate-400,
+        body [x-show="user"] .text-slate-500,
+        body [x-show="user"] .text-slate-600{
+            color:#475569!important;
+        }
         @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
     </style>
 </head>
