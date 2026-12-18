@@ -1,4 +1,5 @@
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
@@ -199,4 +200,105 @@ exports.processLoanReminders = onSchedule({
     }
   }
   logger.info('Loan reminder run completed.', { sent, skipped });
+});
+
+
+// Admin-triggered daily reminder dispatch. One email per loan per Lagos calendar day.
+exports.sendOutstandingLoanReminders = onCall({
+  region: 'africa-south1',
+  secrets: [RESEND_API_KEY],
+  timeoutSeconds: 540,
+  memory: '512MiB'
+}, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Please sign in first.');
+  const userSnap = await db.collection('users').doc(request.auth.uid).get();
+  const isAdmin = request.auth.token?.admin === true ||
+    (userSnap.exists && String(userSnap.data().role || '').toLowerCase() === 'admin');
+  if (!isAdmin) throw new HttpsError('permission-denied', 'Only an administrator can send borrower reminders.');
+
+  const settingsSnap = await db.collection('settings').doc('emailReminders').get();
+  const settings = settingsSnap.exists ? settingsSnap.data() : {};
+  if (!settings.fromEmail) throw new HttpsError('failed-precondition', 'Set the authorised sender email in Admin → Email Reminder Settings.');
+  let apiKey;
+  try { apiKey = RESEND_API_KEY.value(); } catch (_) { apiKey = ''; }
+  if (!apiKey) throw new HttpsError('failed-precondition', 'The Resend API key has not been configured in Firebase yet.');
+
+  const now = new Date();
+  const lagosDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const snapshot = await db.collection('loans').get();
+  let sent = 0, skipped = 0, failed = 0;
+  const failures = [];
+
+  for (const doc of snapshot.docs) {
+    const loan = doc.data();
+    const issueDate = asDate(loan.date);
+    const dueDate = getDueDate(loan);
+    if (!issueDate || issueDate.getTime() < Date.UTC(2027, 0, 1) || !dueDate) { skipped++; continue; }
+
+    const balanceBefore = Number(loan.balance || 0);
+    if (balanceBefore <= 0.005) { skipped++; continue; }
+    const today = new Date(now.toLocaleString('en-US', { timeZone: 'Africa/Lagos' }));
+    const dueLocal = new Date(dueDate.toLocaleString('en-US', { timeZone: 'Africa/Lagos' }));
+    const daysOverdue = Math.floor((Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(dueLocal.getFullYear(), dueLocal.getMonth(), dueLocal.getDate())) / DAY_MS);
+    if (daysOverdue < 30) { skipped++; continue; }
+
+    const borrowerId = loan.borrowerId;
+    if (!borrowerId) { skipped++; continue; }
+    const borrowerSnap = await db.collection('borrowers').doc(borrowerId).get();
+    const borrower = borrowerSnap.exists ? borrowerSnap.data() : null;
+    const to = String(borrower?.email || '').trim();
+    if (!to) { skipped++; continue; }
+
+    const logRef = db.collection('emailReminderLogs').doc(`${doc.id}_manual_${lagosDate.replace(/-/g, '')}`);
+    try {
+      const reserved = await db.runTransaction(async tx => {
+        const existing = await tx.get(logRef);
+        if (existing.exists && existing.data().status !== 'failed') return false;
+        tx.set(logRef, {
+          loanId: doc.id, borrowerId, recipient: to, daysOverdue,
+          status: 'sending', source: 'admin_manual', sendDate: lagosDate,
+          createdAt: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        return true;
+      });
+      if (!reserved) { skipped++; continue; }
+
+      // Apply any newly completed 30-day penalty period exactly once before stating the balance.
+      const updatedLoan = await chargeMonthlyPenalty(doc.ref, loan, daysOverdue);
+      const balance = Number(updatedLoan.balance || 0);
+      if (balance <= 0.005) {
+        await logRef.update({ status: 'skipped', reason: 'No outstanding balance' });
+        skipped++;
+        continue;
+      }
+
+      const mail = buildReminderEmail({
+        borrowerName: borrower.name || loan.names,
+        loan: { ...loan, id: doc.id }, dueDate, daysOverdue, balance, settings
+      });
+      const payload = {
+        from: settings.fromName ? `${settings.fromName} <${settings.fromEmail}>` : settings.fromEmail,
+        to: [to], subject: mail.subject, text: mail.text, html: mail.html,
+        reply_to: settings.replyTo || settings.fromEmail
+      };
+      const cc = Array.isArray(settings.ccEmails) ? settings.ccEmails.map(v => String(v).trim()).filter(Boolean) : [];
+      if (cc.length) payload.cc = cc;
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.id) throw new Error(result.message || `Resend API error (${response.status})`);
+      await logRef.update({ status: 'sent', provider: 'resend', providerEmailId: result.id, sentAt: admin.firestore.FieldValue.serverTimestamp() });
+      sent++;
+    } catch (error) {
+      failed++;
+      failures.push({ loan: String(loan.sn || doc.id), message: String(error.message || error).slice(0, 180) });
+      try { await logRef.set({ status: 'failed', error: String(error.message || error), failedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }); } catch (_) {}
+      logger.error('Manual loan reminder failed', { loanId: doc.id, error });
+    }
+  }
+  logger.info('Admin manual reminder dispatch completed', { sent, skipped, failed, sendDate: lagosDate, adminUid: request.auth.uid });
+  return { sent, skipped, failed, sendDate: lagosDate, failures: failures.slice(0, 20) };
 });
