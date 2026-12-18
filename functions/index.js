@@ -107,10 +107,9 @@ exports.processLoanReminders = onSchedule({
 }, async () => {
   const settingsSnap = await db.collection('settings').doc('emailReminders').get();
   const settings = settingsSnap.exists ? settingsSnap.data() : {};
-  const emailReady = settings.enabled === true && Boolean(settings.fromEmail && RESEND_API_KEY.value());
-  if (!emailReady) {
-    logger.info('Email delivery is disabled or Resend API key/sender address is not configured; scheduled penalty assessment will still run.');
-  }
+  // Email delivery is now manual from Admin. The daily job remains only for penalty assessment.
+  const emailReady = false;
+  logger.info('Scheduled run is penalty-assessment only; use Admin → Send Outstanding Loan Reminders for email dispatch.');
 
   const snapshot = await db.collection('loans').get();
   const now = new Date();
