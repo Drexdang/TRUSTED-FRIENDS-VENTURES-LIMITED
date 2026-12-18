@@ -3,6 +3,7 @@ document.addEventListener('alpine:init', () => {
         expenses: [],
         otherIncome: [],
         equityTransactions: [],
+        showAllEquityTransactions: false,
         activeTab: 'expenses',
         expenseForm: { category: '', amount: '', date: new Date().toISOString().split('T')[0], description: '' },
         incomeForm: { category: '', amount: '', date: new Date().toISOString().split('T')[0], description: '' },
