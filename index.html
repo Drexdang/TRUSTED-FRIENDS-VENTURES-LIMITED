@@ -880,7 +880,7 @@
                         <table class="min-w-full">
                             <thead><tr><th>Owner</th><th>Type</th><th>Amount</th><th>Date</th><th>Description</th><th>Actions</th></tr></thead>
                             <tbody>
-                                <template x-for="tx in equityTransactions" :key="tx.id">
+                                <template x-for="tx in (showAllEquityTransactions ? equityTransactions : equityTransactions.slice(0, 5))" :key="tx.id">
                                     <tr>
                                         <td x-text="tx.owner"></td>
                                         <td x-text="tx.type"></td>
@@ -893,6 +893,14 @@
                                         </td>
                                     </tr>
                                 </template>
+                                <tr x-show="equityTransactions.length > 5">
+                                    <td colspan="6" class="py-3 text-center">
+                                        <button type="button" @click="showAllEquityTransactions = !showAllEquityTransactions" class="text-green-700 font-semibold hover:underline">
+                                            <span x-show="!showAllEquityTransactions" x-text="'Show remaining ' + (equityTransactions.length - 5) + ' transactions'"></span>
+                                            <span x-show="showAllEquityTransactions">Show less</span>
+                                        </button>
+                                    </td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
@@ -1350,20 +1358,12 @@
                                 <div class="mb-4">
                                     <h3 class="text-lg font-semibold bg-gray-100 p-2">OWNER'S EQUITY (NET)</h3>
                                     <table class="min-w-full">
-                                        <template x-for="(ownerEntry, index) in (showAllEquityOwners ? Object.entries(plData.equityPerOwner) : Object.entries(plData.equityPerOwner).slice(0, 5))" :key="ownerEntry[0]">
+                                        <template x-for="(amt, owner) in plData.equityPerOwner" :key="owner">
                                             <tr>
-                                                <td class="py-1" x-text="ownerEntry[0]"></td>
-                                                <td class="text-right" x-text="formatCurrency(ownerEntry[1])"></td>
+                                                <td class="py-1" x-text="owner"></td>
+                                                <td class="text-right" x-text="formatCurrency(amt)"></td>
                                             </tr>
                                         </template>
-                                        <tr x-show="Object.keys(plData.equityPerOwner).length > 5">
-                                            <td colspan="2" class="py-2 text-center">
-                                                <button type="button" @click="showAllEquityOwners = !showAllEquityOwners" class="text-green-700 font-semibold hover:underline">
-                                                    <span x-show="!showAllEquityOwners" x-text="'Show remaining ' + (Object.keys(plData.equityPerOwner).length - 5) + ' contributors'"></span>
-                                                    <span x-show="showAllEquityOwners">Show less</span>
-                                                </button>
-                                            </td>
-                                        </tr>
                                         <tr class="font-bold border-t">
                                             <td class="py-2">Total Net Equity</td>
                                             <td class="text-right" x-text="formatCurrency(plData.totalEquity || 0)"></td>
