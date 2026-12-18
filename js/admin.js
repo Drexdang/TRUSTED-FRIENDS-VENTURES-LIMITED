@@ -11,6 +11,8 @@ document.addEventListener('alpine:init', () => {
             signature: 'Regards, Collections Department'
         },
         ccEmailsInput: '',
+        sendingReminders: false,
+        reminderDispatchResult: null,
         init() {
             this.loadUsers();
             this.loadEquityOwners();
@@ -51,6 +53,22 @@ document.addEventListener('alpine:init', () => {
                 showToast('Unable to load email reminder settings.', 'error');
             }
         },
+        async sendOutstandingReminders() {
+            if (this.sendingReminders) return;
+            if (!confirm('Send an email reminder now to every eligible borrower with an outstanding loan balance? Each loan will receive at most one reminder per day.')) return;
+            this.sendingReminders = true;
+            this.reminderDispatchResult = null;
+            try {
+                const functions = firebase.app().functions('africa-south1');
+                const send = functions.httpsCallable('sendOutstandingLoanReminders');
+                const response = await send({});
+                this.reminderDispatchResult = response.data;
+                showToast(`Reminder run completed: ${response.data.sent} sent, ${response.data.skipped} skipped, ${response.data.failed} failed.`);
+            } catch (error) {
+                console.error('Manual reminder dispatch failed:', error);
+                showToast('Unable to send reminders: ' + (error.message || 'Unknown error'), 'error');
+            } finally { this.sendingReminders = false; }
+        },
         async saveEmailReminderSettings() {
             try {
                 const email = String(this.emailReminderSettings.fromEmail || '').trim();
@@ -74,7 +92,7 @@ document.addEventListener('alpine:init', () => {
                 };
                 await db.collection('settings').doc('emailReminders').set(payload, { merge: true });
                 this.emailReminderSettings = { ...this.emailReminderSettings, ...payload };
-                showToast('Email reminder settings saved. Configure SMTP secrets in Firebase before enabling live delivery.');
+                showToast('Email reminder settings saved. Your sender details are saved. The secure Resend key is required once in Firebase to send emails.');
             } catch (error) {
                 console.error('Saving reminder settings failed:', error);
                 showToast('Unable to save email reminder settings: ' + error.message, 'error');
