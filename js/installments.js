@@ -329,19 +329,6 @@ document.addEventListener('alpine:init', () => {
             return '"' + text.replace(/"/g, '""') + '"';
         },
 
-        downloadStatementFile(blob, filename) {
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = filename;
-            link.style.display = 'none';
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            // Do not revoke immediately: some browsers need time to begin the download.
-            window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-        },
-
         getPersonStatementFilename(extension) {
             const safeName = String(this.selectedPersonName || 'borrower')
                 .normalize('NFKD')
@@ -349,6 +336,18 @@ document.addEventListener('alpine:init', () => {
                 .replace(/^-+|-+$/g, '')
                 .toLowerCase() || 'borrower';
             return 'installment-statement-' + safeName + '.' + extension;
+        },
+
+        getPersonStatementRows() {
+            return this.selectedPersonPayments.map(payment => [
+                this.formatDate(payment.date),
+                payment.receiptNo || payment.id || '',
+                payment.loanSN || '',
+                Number(payment.amount || 0),
+                payment.reference || '',
+                payment.receivedByEmail || '',
+                payment.notes || ''
+            ]);
         },
 
         exportPersonCSV() {
@@ -361,38 +360,17 @@ document.addEventListener('alpine:init', () => {
                 showToast('There are no installment payments to include in this statement.', 'error');
                 return;
             }
-
-            try {
-                const rows = [
-                    ['TRUSTED FRIENDS VENTURES LIMITED'],
-                    ['Individual Borrower Installment Statement'],
-                    ['Borrower', this.selectedPersonName],
-                    ['Generated', new Date().toLocaleString('en-NG')],
-                    ['Number of Payments', payments.length],
-                    ['Total Received (NGN)', Number(this.selectedPersonTotal || 0).toFixed(2)],
-                    [],
-                    ['Payment Date', 'Receipt No.', 'Loan SN', 'Amount (NGN)', 'Reference', 'Received By', 'Notes']
-                ];
-                payments.forEach(payment => rows.push([
-                    this.formatDate(payment.date),
-                    payment.receiptNo || payment.id || '',
-                    payment.loanSN || '',
-                    Number(payment.amount || 0).toFixed(2),
-                    payment.reference || '',
-                    payment.receivedByEmail || '',
-                    payment.notes || ''
-                ]));
-                rows.push([]);
-                rows.push(['', '', 'TOTAL RECEIVED (NGN)', Number(this.selectedPersonTotal || 0).toFixed(2)]);
-
-                const csv = rows.map(row => row.map(value => this.escapeCsv(value)).join(',')).join('\r\n');
-                const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-                this.downloadStatementFile(blob, this.getPersonStatementFilename('csv'));
-                showToast('Borrower statement CSV download started.');
-            } catch (error) {
-                console.error('Borrower installment CSV export failed:', error);
-                showToast('Unable to download CSV: ' + (error && error.message ? error.message : 'Unknown error'), 'error');
+            if (typeof window.downloadCSV !== 'function') {
+                showToast('The application CSV export service is unavailable. Refresh and try again.', 'error');
+                return;
             }
+            const rows = this.getPersonStatementRows();
+            const data = [
+                ['Payment Date', 'Receipt No.', 'Loan SN', 'Amount (NGN)', 'Reference', 'Received By', 'Notes'],
+                ...rows,
+                ['', '', 'TOTAL RECEIVED', Number(this.selectedPersonTotal || 0), '', '', '']
+            ];
+            window.downloadCSV(data, this.getPersonStatementFilename('csv'));
         },
 
         exportPersonPDF() {
@@ -406,69 +384,64 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
             if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
-                showToast('PDF library did not load. Check your internet connection, refresh, and try again.', 'error');
+                showToast('The application PDF library is unavailable. Refresh and try again.', 'error');
                 return;
             }
-
             try {
-                const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-                const pageWidth = doc.internal.pageSize.getWidth();
-                doc.setFont('helvetica', 'bold');
-                doc.setFontSize(16);
-                doc.text('TRUSTED FRIENDS VENTURES LIMITED', 14, 16);
-                doc.setFont('helvetica', 'normal');
-                doc.setFontSize(12);
-                doc.text('Individual Borrower Installment Statement', 14, 24);
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+                doc.setFontSize(18);
+                doc.setTextColor(0, 51, 102);
+                doc.text('TRUSTED FRIENDS VENTURES LIMITED', 148.5, 18, { align: 'center' });
+                doc.setFillColor(0, 102, 204);
+                doc.rect(0, 25, 297, 18, 'F');
+                doc.setTextColor(255, 255, 255);
+                doc.setFontSize(14);
+                doc.text('INDIVIDUAL BORROWER INSTALLMENT STATEMENT', 148.5, 37, { align: 'center' });
+                doc.setTextColor(0);
                 doc.setFontSize(10);
-                doc.text('Borrower: ' + this.selectedPersonName, 14, 32);
-                doc.text('Generated: ' + new Date().toLocaleString('en-NG'), 14, 39);
-                doc.text('Number of payments: ' + payments.length, 14, 46);
-                doc.setFont('helvetica', 'bold');
-                doc.text('Total received: NGN ' + Number(this.selectedPersonTotal || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), pageWidth - 14, 46, { align: 'right' });
+                doc.text('Borrower: ' + this.selectedPersonName, 14, 52);
+                doc.text('Generated: ' + new Date().toLocaleString('en-NG'), 14, 59);
+                doc.text('Number of payments: ' + payments.length, 14, 66);
+                doc.text('Total received: ' + this.formatMoney(this.selectedPersonTotal), 283, 66, { align: 'right' });
 
-                const body = payments.map(payment => [
-                    this.formatDate(payment.date),
-                    String(payment.receiptNo || payment.id || ''),
-                    String(payment.loanSN || ''),
-                    Number(payment.amount || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                    String(payment.reference || ''),
-                    String(payment.receivedByEmail || '')
-                ]);
                 if (typeof doc.autoTable !== 'function') {
-                    showToast('PDF table extension did not load. Refresh the page and try again.', 'error');
+                    showToast('The PDF table extension did not load. Refresh and try again.', 'error');
                     return;
                 }
                 doc.autoTable({
-                    startY: 53,
-                    head: [['Payment Date', 'Receipt No.', 'Loan SN', 'Amount (NGN)', 'Reference', 'Received By']],
-                    body,
+                    startY: 74,
+                    head: [['Payment Date', 'Receipt No.', 'Loan SN', 'Amount (NGN)', 'Reference', 'Received By', 'Notes']],
+                    body: this.getPersonStatementRows().map(row => [
+                        row[0], row[1], row[2],
+                        this.formatMoney(row[3]), row[4], row[5], row[6]
+                    ]),
                     foot: [[
                         { content: 'TOTAL RECEIVED', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
-                        { content: Number(this.selectedPersonTotal || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), styles: { fontStyle: 'bold', halign: 'right' } },
-                        { content: '', colSpan: 2 }
+                        { content: this.formatMoney(this.selectedPersonTotal), styles: { fontStyle: 'bold', halign: 'right' } },
+                        { content: '', colSpan: 3 }
                     ]],
                     showFoot: 'lastPage',
-                    styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' },
-                    headStyles: { fillColor: [49, 46, 129], textColor: 255, fontStyle: 'bold' },
-                    footStyles: { fillColor: [238, 242, 255], textColor: [31, 41, 55] },
+                    theme: 'striped',
+                    styles: { fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' },
+                    headStyles: { fillColor: [0, 102, 204] },
+                    footStyles: { fillColor: [230, 240, 250], textColor: [20, 40, 60] },
                     margin: { left: 14, right: 14 }
                 });
-
                 const pageCount = doc.internal.getNumberOfPages();
                 for (let page = 1; page <= pageCount; page++) {
                     doc.setPage(page);
-                    doc.setFont('helvetica', 'normal');
                     doc.setFontSize(8);
-                    doc.text('Trusted Friends Ventures Limited | Borrower Installment Statement', 14, doc.internal.pageSize.getHeight() - 8);
-                    doc.text('Page ' + page + ' of ' + pageCount, pageWidth - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' });
+                    doc.setTextColor(100);
+                    doc.text('Trusted Friends Ventures Limited | RC: 9384125', 14, 204);
+                    doc.text('Page ' + page + ' of ' + pageCount, 283, 204, { align: 'right' });
                 }
-
-                const pdfBlob = doc.output('blob');
-                this.downloadStatementFile(pdfBlob, this.getPersonStatementFilename('pdf'));
-                showToast('Borrower statement PDF download started.');
+                // Use the same jsPDF save workflow used by the application's other reports.
+                doc.save(this.getPersonStatementFilename('pdf'));
+                showToast('PDF downloaded successfully', 'success');
             } catch (error) {
                 console.error('Borrower installment PDF export failed:', error);
-                showToast('Unable to download PDF: ' + (error && error.message ? error.message : 'Unknown error'), 'error');
+                showToast('Failed to generate borrower statement PDF: ' + (error && error.message ? error.message : 'Unknown error'), 'error');
             }
         },
 
