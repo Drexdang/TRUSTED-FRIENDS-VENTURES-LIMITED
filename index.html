@@ -75,10 +75,10 @@
         nav h1{letter-spacing:-.04em} nav button{transition:all .22s ease}
         nav .app-header-row{position:relative;min-height:76px}
         nav .app-brand-header{width:100%;}
-        nav .app-brand-header h1{font-size:clamp(2rem,3.2vw,2.6rem);line-height:1.15;letter-spacing:-.03em;text-align:center;font-weight:900}
+        nav[x-show="user"] .app-brand-header h1{font-size:clamp(2.5rem,5vw,3.6rem)!important;line-height:1.08!important;letter-spacing:-.035em;text-align:center;font-weight:900!important;}
         nav .app-brand-header p{text-align:center;margin-top:4px}
         nav .app-header-actions{position:absolute;right:0;top:50%;transform:translateY(-50%)}
-        @media(max-width:640px){nav .app-header-row{min-height:94px;padding-bottom:42px}nav .app-brand-header{gap:8px}nav .app-brand-header img{height:40px}nav .app-brand-header h1{font-size:clamp(1.5rem,6vw,1.9rem);font-weight:900;line-height:1.15}nav .app-header-actions{top:auto;right:0;bottom:0;transform:none}}
+        @media(max-width:640px){nav .app-header-row{min-height:94px;padding-bottom:42px}nav .app-brand-header{gap:8px}nav .app-brand-header img{height:40px}nav[x-show="user"] .app-brand-header h1{font-size:clamp(2rem,8vw,2.6rem)!important;font-weight:900!important;line-height:1.08!important;}nav .app-header-actions{top:auto;right:0;bottom:0;transform:none}}
         nav button:hover{transform:translateY(-1px)}
         nav .flex.flex-wrap.gap-2.mt-2{gap:7px!important;margin-top:18px!important}
         nav .flex.flex-wrap.gap-2.mt-2 button{border:1px solid #ffffff20;border-radius:10px;padding:9px 13px!important;color:#eaf5ff}
