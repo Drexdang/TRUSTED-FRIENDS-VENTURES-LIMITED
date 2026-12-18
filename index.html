@@ -77,23 +77,24 @@
                     </div>
                 </div>
                 <div class="flex items-center space-x-2">
-                    <!-- Reminders Bell -->
+                    <!-- Live in-app overdue loan notifications -->
                     <div x-data="reminders" x-init="init" class="relative inline-block">
-                        <button @click="showReminders = !showReminders" class="relative">
+                        <button type="button" @click="showReminders = !showReminders" class="relative p-2 rounded hover:bg-indigo-700" aria-label="Overdue loan notifications">
                             🔔
-                            <span x-show="overdueLoans.length > 0" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center" x-text="overdueLoans.length"></span>
+                            <span x-show="overdueLoans.length > 0" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full min-w-5 h-5 px-1 text-xs flex items-center justify-center" x-text="overdueLoans.length"></span>
                         </button>
-                        <div x-show="showReminders" @click.outside="showReminders = false" class="absolute right-0 mt-2 w-80 bg-white rounded shadow-lg z-50 p-2 max-h-96 overflow-y-auto text-gray-800">
-                            <h3 class="font-bold mb-2">Overdue Loans</h3>
-                            <template x-if="overdueLoans.length === 0">
-                                <p class="text-gray-500">No overdue loans</p>
-                            </template>
+                        <div x-show="showReminders" x-cloak @click.outside="showReminders = false" class="absolute right-0 mt-2 w-80 bg-white rounded shadow-lg z-50 p-3 max-h-96 overflow-y-auto text-gray-800">
+                            <h3 class="font-bold mb-2">Overdue Loan Alerts</h3>
+                            <template x-if="loading"><p class="text-sm text-gray-500">Loading alerts…</p></template>
+                            <template x-if="error"><p class="text-sm text-red-600" x-text="error"></p></template>
+                            <template x-if="!loading && !error && overdueLoans.length === 0"><p class="text-sm text-gray-500">No overdue loans.</p></template>
                             <template x-for="loan in overdueLoans" :key="loan.id">
                                 <div class="border-b py-2">
-                                    <p class="font-medium" x-text="loan.names"></p>
-                                    <p class="text-sm">SN: <span x-text="loan.sn"></span></p>
-                                    <p class="text-sm">Balance: <span x-text="formatCurrency(loan.balance)"></span></p>
-                                    <p class="text-sm text-red-600">Days overdue: <span x-text="daysOverdue(new Date(loan.date.seconds*1000))"></span></p>
+                                    <p class="font-medium" x-text="loan.names || 'Unnamed borrower'"></p>
+                                    <p class="text-sm">Loan SN: <span x-text="loan.sn ?? '—'"></span></p>
+                                    <p class="text-sm">Due date: <span x-text="formatDate(loan.dueDate)"></span></p>
+                                    <p class="text-sm">Outstanding: <span x-text="formatCurrency(loan.balance)"></span></p>
+                                    <p class="text-sm text-red-600">Days overdue: <span x-text="daysOverdue(loan.dueDate)"></span></p>
                                 </div>
                             </template>
                         </div>
@@ -874,6 +875,21 @@
                                     <p><strong>Duration:</strong> <span x-text="selectedLoan.duration + ' months'"></span></p>
                                     <p><strong>Admin Fees:</strong> <span x-text="formatCurrency(selectedLoan.admin_fees)"></span></p>
                                     <p><strong>Paid:</strong> <span x-text="formatCurrency(selectedLoan.amt_remitted)"></span></p>
+                                </div>
+                                <div class="mt-5 border-t pt-4">
+                                    <h3 class="font-semibold mb-2">Installment Payment History</h3>
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full text-sm">
+                                            <thead><tr class="bg-gray-50"><th class="p-2 text-left">Payment Date</th><th class="p-2 text-left">Receipt</th><th class="p-2 text-right">Amount</th><th class="p-2 text-left">Reference</th><th class="p-2 text-left">Received By</th></tr></thead>
+                                            <tbody>
+                                                <template x-for="payment in selectedLoanPayments" :key="payment.id">
+                                                    <tr class="border-t"><td class="p-2" x-text="payment.date?.toDate ? payment.date.toDate().toLocaleDateString('en-NG') : '—'"></td><td class="p-2" x-text="payment.receiptNo || payment.id"></td><td class="p-2 text-right" x-text="formatCurrency(payment.amount)"></td><td class="p-2" x-text="payment.reference || '—'"></td><td class="p-2" x-text="payment.receivedByEmail || '—'"></td></tr>
+                                                </template>
+                                                <tr x-show="selectedLoanPayments.length === 0"><td colspan="5" class="p-3 text-center text-gray-500">No separate installment transactions recorded for this loan.</td></tr>
+                                            </tbody>
+                                            <tfoot><tr class="font-semibold border-t"><td colspan="2" class="p-2 text-right">Installments Total</td><td class="p-2 text-right" x-text="formatCurrency(selectedLoanPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0))"></td><td colspan="2"></td></tr></tfoot>
+                                        </table>
+                                    </div>
                                 </div>
                                 <div class="space-x-2">
                                     <button @click="downloadClientPDF()" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">Download PDF</button>
