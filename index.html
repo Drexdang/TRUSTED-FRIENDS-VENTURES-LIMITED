@@ -15,6 +15,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <!-- Chart.js -->
@@ -1499,6 +1500,24 @@
         <template x-if="page === 'admin'">
             <div x-data="admin" x-init="init" class="space-y-6">
                 <h1 class="text-3xl font-bold">Admin Controls</h1>
+                <!-- Admin-triggered outstanding loan reminders -->
+                <div class="bg-white p-6 rounded shadow border-l-4 border-green-700">
+                    <h2 class="text-xl font-bold mb-2 text-green-800">Outstanding Loan Email Reminders</h2>
+                    <p class="text-sm text-gray-600 mb-4">Send reminders on demand to borrowers with eligible outstanding loans. Available for loans issued from 1 January 2027 that are at least 30 days past their repayment due date and have a registered borrower email.</p>
+                    <button type="button" @click="sendOutstandingReminders" :disabled="sendingReminders" class="bg-green-700 hover:bg-green-800 disabled:opacity-60 text-white font-semibold px-6 py-3 rounded">
+                        <span x-show="!sendingReminders">Send Outstanding Loan Reminders</span>
+                        <span x-show="sendingReminders">Sending reminders… Please wait</span>
+                    </button>
+                    <p class="text-xs text-gray-500 mt-2">You can run this once each day. Each eligible loan is protected against duplicate sends on the same day.</p>
+                    <div x-show="reminderDispatchResult" x-cloak class="mt-4 rounded bg-green-50 border border-green-200 p-3 text-sm">
+                        <p><strong>Last dispatch:</strong> <span x-text="reminderDispatchResult?.sendDate"></span></p>
+                        <p>Sent: <strong x-text="reminderDispatchResult?.sent"></strong> · Skipped: <strong x-text="reminderDispatchResult?.skipped"></strong> · Failed: <strong x-text="reminderDispatchResult?.failed"></strong></p>
+                        <template x-if="reminderDispatchResult?.failures?.length">
+                            <ul class="list-disc pl-5 mt-2"><template x-for="(item, index) in reminderDispatchResult.failures" :key="index"><li x-text="item.loan + ': ' + item.message"></li></template></ul>
+                        </template>
+                    </div>
+                </div>
+
                 <!-- Automated Loan Email Reminder Settings -->
                 <div class="bg-white p-6 rounded shadow border-l-4 border-green-700">
                     <h2 class="text-xl font-bold mb-2 text-green-800">Email Reminder Settings</h2>
