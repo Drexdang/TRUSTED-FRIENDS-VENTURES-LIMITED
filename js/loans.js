@@ -2,6 +2,9 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('loans', () => ({
         loans: [],
         borrowers: [],
+        loadError: '',
+        unsubscribeLoans: null,
+        unsubscribeBorrowers: null,
         search: '',
         showAddForm: false,
         showEditForm: false,
@@ -32,16 +35,37 @@ document.addEventListener('alpine:init', () => {
         init() {
             this.loadLoans();
             this.loadBorrowers();
-            db.collection('loans').orderBy('sn', 'asc').onSnapshot(snapshot => {
+            this.unsubscribeLoans = db.collection('loans').orderBy('sn', 'asc').onSnapshot(snapshot => {
+                this.loadError = '';
                 this.loans = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                 this.nameSuggestions = [...new Set(this.loans.map(l => l.names).filter(Boolean))];
+            }, error => {
+                console.error('Loan records listener failed:', error);
+                this.loadError = error.code === 'permission-denied'
+                    ? 'Access to loan records was denied by Firestore security rules.'
+                    : 'Loan records could not be refreshed. Check your connection.';
+                showToast(this.loadError, 'error');
             });
         },
 
+        destroy() {
+            if (this.unsubscribeLoans) this.unsubscribeLoans();
+            if (this.unsubscribeBorrowers) this.unsubscribeBorrowers();
+        },
+
         async loadLoans() {
-            const snapshot = await db.collection('loans').orderBy('sn', 'asc').get();
-            this.loans = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-            this.nameSuggestions = [...new Set(this.loans.map(l => l.names).filter(Boolean))];
+            try {
+                const snapshot = await db.collection('loans').orderBy('sn', 'asc').get();
+                this.loans = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                this.nameSuggestions = [...new Set(this.loans.map(l => l.names).filter(Boolean))];
+                this.loadError = '';
+            } catch (error) {
+                console.error('Unable to load loan records:', error);
+                this.loadError = error.code === 'permission-denied'
+                    ? 'Access to loan records was denied by Firestore security rules.'
+                    : 'Unable to load loan records. Check your connection.';
+                showToast(this.loadError, 'error');
+            }
         },
 
         async loadBorrowers() {
