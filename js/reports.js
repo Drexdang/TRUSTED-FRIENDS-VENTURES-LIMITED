@@ -12,6 +12,7 @@ document.addEventListener('alpine:init', () => {
         startDate: new Date(new Date().setMonth(new Date().getMonth()-12)).toISOString().split('T')[0],
         endDate: new Date().toISOString().split('T')[0],
         plData: null,
+        showAllEquityOwners: false,
 
         drillDownData: null,
         drillDownTitle: '',
