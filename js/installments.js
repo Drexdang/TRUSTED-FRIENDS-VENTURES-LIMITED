@@ -10,6 +10,9 @@ document.addEventListener('alpine:init', () => {
         search: '',
         startDate: '',
         endDate: '',
+        personSearch: '',
+        selectedPersonName: '',
+        showPersonReport: false,
         saving: false,
         loading: true,
         unsubscribeLoans: null,
@@ -38,6 +41,89 @@ document.addEventListener('alpine:init', () => {
 
         get selectedLoan() {
             return this.loans.find(loan => loan.id === this.selectedLoanId) || null;
+        },
+
+        get outstandingLoanSummaries() {
+            return this.loanSummaries.filter(item => Number(item.outstanding || 0) > 0.005);
+        },
+
+        get personSearchResults() {
+            const term = String(this.personSearch || '').trim().toLowerCase();
+            if (term.length < 2) return [];
+            const names = new Map();
+            this.payments.forEach(payment => {
+                const name = String(payment.customerName || '').trim();
+                if (!name || !name.toLowerCase().includes(term)) return;
+                if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+            });
+            return Array.from(names.values()).sort((a, b) => a.localeCompare(b)).slice(0, 20);
+        },
+
+        get selectedPersonPayments() {
+            const name = String(this.selectedPersonName || '').trim().toLowerCase();
+            if (!name) return [];
+            return this.payments.filter(payment =>
+                String(payment.customerName || '').trim().toLowerCase() === name
+            ).sort((a, b) => {
+                const da = this.toDate(a.date), db = this.toDate(b.date);
+                return (db ? db.getTime() : 0) - (da ? da.getTime() : 0);
+            });
+        },
+
+        get selectedPersonTotal() {
+            return this.selectedPersonPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        },
+
+        selectPersonReport(name) {
+            this.selectedPersonName = String(name || '').trim();
+            this.personSearch = this.selectedPersonName;
+            this.showPersonReport = false;
+        },
+
+        clearPersonReport() {
+            this.personSearch = '';
+            this.selectedPersonName = '';
+            this.showPersonReport = false;
+        },
+
+        previewPersonReport() {
+            if (!this.selectedPersonName) return showToast('Search for and select a borrower first.', 'error');
+            if (!this.selectedPersonPayments.length) return showToast('No installment payments were found for this borrower.', 'error');
+            this.showPersonReport = true;
+        },
+
+        exportPersonCSV() {
+            const rows = this.selectedPersonPayments;
+            if (!rows.length) return showToast('No installment records to export.', 'error');
+            const data = [
+                ['Payment Date', 'Receipt No.', 'Loan SN', 'Customer', 'Amount (NGN)', 'Reference', 'Notes', 'Received By'],
+                ...rows.map(p => [this.formatDate(p.date), p.receiptNo || p.id, p.loanSN || '', p.customerName || '', Number(p.amount || 0).toFixed(2), p.reference || '', p.notes || '', p.receivedByEmail || ''])
+            ];
+            const csv = data.map(row => row.map(value => this.escapeCsv(value)).join(',')).join('\\r\\n');
+            const blob = new Blob(['\\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob), link = document.createElement('a');
+            link.href = url;
+            link.download = 'installment-statement-' + this.selectedPersonName.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv';
+            document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+        },
+
+        exportPersonPDF() {
+            const rows = this.selectedPersonPayments;
+            if (!rows.length) return showToast('No installment records to export.', 'error');
+            if (!window.jspdf || !window.jspdf.jsPDF) return showToast('PDF library is unavailable. Use CSV export.', 'error');
+            const doc = new window.jspdf.jsPDF({ orientation: 'landscape' });
+            doc.setFontSize(16); doc.text('Trusted Friends Ventures Limited', 14, 15);
+            doc.setFontSize(12); doc.text('Installment Payment Statement — ' + this.selectedPersonName, 14, 23);
+            doc.setFontSize(9); doc.text('Generated: ' + new Date().toLocaleString('en-NG'), 14, 30);
+            doc.text('Total received: ' + this.formatMoney(this.selectedPersonTotal) + ' | Transactions: ' + rows.length, 14, 36);
+            if (typeof doc.autoTable !== 'function') return showToast('PDF table extension is unavailable. Use CSV export.', 'error');
+            doc.autoTable({
+                startY: 42,
+                head: [['Date', 'Receipt', 'Loan SN', 'Amount', 'Reference', 'Notes', 'Received By']],
+                body: rows.map(p => [this.formatDate(p.date), p.receiptNo || p.id, String(p.loanSN || ''), this.formatMoney(p.amount), p.reference || '', p.notes || '', p.receivedByEmail || '']),
+                styles: { fontSize: 8 }, headStyles: { fillColor: [49, 46, 129] }
+            });
+            doc.save('installment-statement-' + this.selectedPersonName.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.pdf');
         },
 
         get filteredPayments() {
