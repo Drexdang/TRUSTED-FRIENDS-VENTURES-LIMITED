@@ -38,6 +38,17 @@ function monthsOverdueSince(loanDate, durationMonths, cutoffDate = new Date(2026
 // Auto penalty based on outstanding balance (provisional) and overdue months
 function calculateLoanFields(amount, rate, duration, adminFees, remitted, loanDate) {
     const interest = amount * (rate / 100) * duration;
+    // Loans issued from 1 January 2027 are penalised by the scheduled backend
+    // once each 30-day overdue period elapses. Do not calculate them in-browser.
+    const issuedDate = loanDate ? new Date(loanDate) : null;
+    if (issuedDate && issuedDate >= new Date(2027, 0, 1)) {
+        const totalAdd = adminFees + interest;
+        const gTotal = amount + totalAdd;
+        const balance = Math.max(gTotal - remitted, 0);
+        return { interest: Math.round(interest * 100) / 100, autoPenalty: 0,
+            totalAdd: Math.round(totalAdd * 100) / 100, gTotal: Math.round(gTotal * 100) / 100,
+            balance: Math.round(balance * 100) / 100 };
+    }
     // Balance before penalty: amount + interest + admin fees - paid
     const provisionalBalance = amount + adminFees + interest - remitted;
     let autoPenalty = 0;
