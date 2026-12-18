@@ -43,27 +43,53 @@ document.addEventListener('alpine:init', () => {
             return this.loans.find(loan => loan.id === this.selectedLoanId) || null;
         },
 
+        getLoanOutstanding(loan) {
+            if (!loan) return 0;
+            const storedBalance = Number(loan.balance);
+            if (loan.balance !== undefined && loan.balance !== null && Number.isFinite(storedBalance)) {
+                return Math.max(storedBalance, 0);
+            }
+            const totalDue = Number(loan.g_total ?? (
+                Number(loan.amount || 0) + Number(loan.interest || 0) +
+                Number(loan.admin_fees || 0) + Number(loan.auto_penalty || 0) +
+                Number(loan.manual_penalty || 0)
+            ));
+            const paid = loan.amt_remitted !== undefined && loan.amt_remitted !== null
+                ? Number(loan.amt_remitted || 0)
+                : Number(loan.opening_paid || 0) + Number(loan.installment_total || 0);
+            return Math.max(totalDue - paid, 0);
+        },
+
         get outstandingLoanSummaries() {
-            return this.loanSummaries.filter(item => Number(item.outstanding || 0) > 0.005);
+            return this.loanSummaries.filter(item => Number(item.outstanding) > 0.005);
         },
 
         get personSearchResults() {
-            const term = String(this.personSearch || '').trim().toLowerCase();
+            const term = String(this.personSearch || '').trim().toLocaleLowerCase();
             if (term.length < 2) return [];
             const names = new Map();
-            this.payments.forEach(payment => {
-                const name = String(payment.customerName || '').trim();
-                if (!name || !name.toLowerCase().includes(term)) return;
-                if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+            this.loans.forEach(loan => {
+                const name = String(loan.names || '').trim();
+                if (name && name.toLocaleLowerCase().includes(term) && !names.has(name.toLocaleLowerCase())) {
+                    names.set(name.toLocaleLowerCase(), name);
+                }
             });
-            return Array.from(names.values()).sort((a, b) => a.localeCompare(b)).slice(0, 20);
+            return Array.from(names.values()).sort((a, b) => a.localeCompare(b)).slice(0, 30);
+        },
+
+        get selectedPersonLoans() {
+            const name = String(this.selectedPersonName || '').trim().toLocaleLowerCase();
+            if (!name) return [];
+            return this.loans.filter(loan => String(loan.names || '').trim().toLocaleLowerCase() === name);
         },
 
         get selectedPersonPayments() {
-            const name = String(this.selectedPersonName || '').trim().toLowerCase();
+            const name = String(this.selectedPersonName || '').trim().toLocaleLowerCase();
             if (!name) return [];
+            const loanIds = new Set(this.selectedPersonLoans.map(loan => loan.id));
             return this.payments.filter(payment =>
-                String(payment.customerName || '').trim().toLowerCase() === name
+                (payment.loanId && loanIds.has(payment.loanId)) ||
+                String(payment.customerName || '').trim().toLocaleLowerCase() === name
             ).sort((a, b) => {
                 const da = this.toDate(a.date), db = this.toDate(b.date);
                 return (db ? db.getTime() : 0) - (da ? da.getTime() : 0);
@@ -87,43 +113,22 @@ document.addEventListener('alpine:init', () => {
         },
 
         previewPersonReport() {
-            if (!this.selectedPersonName) return showToast('Search for and select a borrower first.', 'error');
-            if (!this.selectedPersonPayments.length) return showToast('No installment payments were found for this borrower.', 'error');
+            const typed = String(this.personSearch || '').trim();
+            if (!this.selectedPersonName && typed) {
+                const exact = this.loans.find(loan => String(loan.names || '').trim().toLocaleLowerCase() === typed.toLocaleLowerCase());
+                if (exact) this.selectedPersonName = String(exact.names).trim();
+                else if (this.personSearchResults.length === 1) this.selectedPersonName = this.personSearchResults[0];
+            }
+            if (!this.selectedPersonName) {
+                showToast('Enter a borrower name and select a matching result.', 'error');
+                return;
+            }
+            if (!this.selectedPersonPayments.length) {
+                this.showPersonReport = false;
+                showToast('No installment payments are recorded for this borrower.', 'error');
+                return;
+            }
             this.showPersonReport = true;
-        },
-
-        exportPersonCSV() {
-            const rows = this.selectedPersonPayments;
-            if (!rows.length) return showToast('No installment records to export.', 'error');
-            const data = [
-                ['Payment Date', 'Receipt No.', 'Loan SN', 'Customer', 'Amount (NGN)', 'Reference', 'Notes', 'Received By'],
-                ...rows.map(p => [this.formatDate(p.date), p.receiptNo || p.id, p.loanSN || '', p.customerName || '', Number(p.amount || 0).toFixed(2), p.reference || '', p.notes || '', p.receivedByEmail || ''])
-            ];
-            const csv = data.map(row => row.map(value => this.escapeCsv(value)).join(',')).join(String.fromCharCode(13, 10));
-            const blob = new Blob([String.fromCharCode(0xFEFF) + csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob), link = document.createElement('a');
-            link.href = url;
-            link.download = 'installment-statement-' + this.selectedPersonName.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv';
-            document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-        },
-
-        exportPersonPDF() {
-            const rows = this.selectedPersonPayments;
-            if (!rows.length) return showToast('No installment records to export.', 'error');
-            if (!window.jspdf || !window.jspdf.jsPDF) return showToast('PDF library is unavailable. Use CSV export.', 'error');
-            const doc = new window.jspdf.jsPDF({ orientation: 'landscape' });
-            doc.setFontSize(16); doc.text('Trusted Friends Ventures Limited', 14, 15);
-            doc.setFontSize(12); doc.text('Installment Payment Statement — ' + this.selectedPersonName, 14, 23);
-            doc.setFontSize(9); doc.text('Generated: ' + new Date().toLocaleString('en-NG'), 14, 30);
-            doc.text('Total received: ' + this.formatMoney(this.selectedPersonTotal) + ' | Transactions: ' + rows.length, 14, 36);
-            if (typeof doc.autoTable !== 'function') return showToast('PDF table extension is unavailable. Use CSV export.', 'error');
-            doc.autoTable({
-                startY: 42,
-                head: [['Date', 'Receipt', 'Loan SN', 'Amount', 'Reference', 'Notes', 'Received By']],
-                body: rows.map(p => [this.formatDate(p.date), p.receiptNo || p.id, String(p.loanSN || ''), this.formatMoney(p.amount), p.reference || '', p.notes || '', p.receivedByEmail || '']),
-                styles: { fontSize: 8 }, headStyles: { fillColor: [49, 46, 129] }
-            });
-            doc.save('installment-statement-' + this.selectedPersonName.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.pdf');
         },
 
         get filteredPayments() {
@@ -155,7 +160,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get totalOutstanding() {
-            return this.loans.reduce((sum, loan) => sum + Math.max(Number(loan.balance || 0), 0), 0);
+            return this.loans.reduce((sum, loan) => sum + this.getLoanOutstanding(loan), 0);
         },
 
         get loanSummaries() {
@@ -171,7 +176,7 @@ document.addEventListener('alpine:init', () => {
                     customerName: loan.names || '',
                     installmentPaid,
                     totalPaid: openingPaid + installmentPaid,
-                    outstanding: Math.max(Number(loan.balance || 0), 0)
+                    outstanding: this.getLoanOutstanding(loan)
                 };
             }).sort((a, b) => Number(a.sn || 0) - Number(b.sn || 0));
         },
