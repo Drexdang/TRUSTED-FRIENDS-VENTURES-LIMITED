@@ -175,6 +175,8 @@ document.addEventListener('alpine:init', () => {
                     duration: duration,
                     admin_fees: adminFees,
                     amt_remitted: remitted,
+                    opening_paid: remitted,
+                    installment_total: 0,
                     interest: fields.interest,
                     auto_penalty: fields.autoPenalty,
                     manual_penalty: manualPenalty,
@@ -226,7 +228,10 @@ document.addEventListener('alpine:init', () => {
                 const rate = Number(this.editFormData.int_rate);
                 const duration = Number(this.editFormData.duration);
                 const adminFees = Number(this.editFormData.admin_fees);
-                const remitted = Number(this.editFormData.amt_remitted);
+                const enteredPaidTotal = Number(this.editFormData.amt_remitted);
+                const installmentTotal = Number(this.editingLoan.installment_total || 0);
+                const openingPaid = Math.max(enteredPaidTotal - installmentTotal, 0);
+                const remitted = openingPaid + installmentTotal;
                 const autoPenalty = Number(this.editFormData.auto_penalty);
                 const manualPenalty = Number(this.editFormData.manual_penalty);
                 const loanDate = new Date(this.editFormData.date);
@@ -249,6 +254,8 @@ document.addEventListener('alpine:init', () => {
                     duration: duration,
                     admin_fees: adminFees,
                     amt_remitted: remitted,
+                    opening_paid: openingPaid,
+                    installment_total: installmentTotal,
                     interest: interest,
                     auto_penalty: autoPenalty,
                     manual_penalty: manualPenalty,
