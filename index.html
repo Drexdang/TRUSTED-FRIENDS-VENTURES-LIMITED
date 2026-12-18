@@ -31,6 +31,7 @@
     <script src="js/pdf.js"></script>
     <script src="js/dashboard.js"></script>
     <script src="js/loans.js"></script>
+    <script src="js/installments.js"></script>
     <script src="js/expenses.js"></script>
     <script src="js/reports.js"></script>
     <script src="js/admin.js"></script>
@@ -106,6 +107,7 @@
                 <button @click="page='borrowers'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='borrowers'}">Borrowers</button>
                 <button @click="page='expenses'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='expenses'}">Expenses</button>
                 <button @click="page='reports'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='reports'}">Reports</button>
+                <button @click="page='installments'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='installments'}">Installment Account</button>
                 <button @click="page='admin'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='admin'}" x-show="isAdmin">Admin</button>
             </div>
         </div>
@@ -126,6 +128,7 @@
                 </div>
                 <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded hover:bg-indigo-700">Login</button>
             </form>
+            <button type="button" @click="forgotPassword" :disabled="resetBusy" class="mt-3 w-full text-indigo-700 hover:underline disabled:opacity-50"><span x-text="resetBusy ? 'Sending reset email...' : 'Forgot Password?'"></span></button>
             <p class="mt-4 text-center text-gray-600">Use credentials from Firebase Authentication</p>
         </div>
     </div>
@@ -748,6 +751,41 @@
                             </div>
                         </form>
                     </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- Installment Account / Payment Ledger -->
+        <template x-if="page === 'installments'">
+            <div x-data="installments" x-init="init" class="space-y-6">
+                <div class="flex flex-wrap justify-between items-center gap-3">
+                    <div><h1 class="text-3xl font-bold">Installment Account</h1><p class="text-sm text-gray-600">Each repayment is stored as a separate, dated transaction.</p></div>
+                    <div class="flex gap-2"><button @click="exportCSV()" class="bg-blue-600 text-white px-4 py-2 rounded">Export CSV</button><button @click="exportPDF()" class="bg-indigo-600 text-white px-4 py-2 rounded">Export PDF</button></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-4 rounded shadow"><p class="text-gray-600">Total Installments Received</p><p class="text-2xl font-bold" x-text="formatMoney(allTimeTotal)"></p></div>
+                    <div class="bg-white p-4 rounded shadow"><p class="text-gray-600">Outstanding Loan Balances</p><p class="text-2xl font-bold" x-text="formatMoney(totalOutstanding)"></p></div>
+                    <div class="bg-white p-4 rounded shadow"><p class="text-gray-600">Transactions</p><p class="text-2xl font-bold" x-text="payments.length"></p></div>
+                </div>
+                <div class="bg-white p-6 rounded shadow">
+                    <h2 class="text-xl font-semibold mb-4">Record New Installment</h2>
+                    <form @submit.prevent="recordPayment" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="md:col-span-2"><label class="block text-sm font-medium mb-1">Loan / Customer *</label><select x-model="selectedLoanId" required class="w-full border rounded p-2"><option value="">Select loan</option><template x-for="loan in loans" :key="loan.id"><option :value="loan.id" x-text="'SN ' + loan.sn + ' — ' + loan.names + ' — Balance: ' + formatMoney(loan.balance)"></option></template></select></div>
+                        <div><label class="block text-sm font-medium mb-1">Payment Amount (₦) *</label><input type="number" min="0.01" step="0.01" x-model="amount" required class="w-full border rounded p-2"></div>
+                        <div><label class="block text-sm font-medium mb-1">Payment Date *</label><input type="date" x-model="paymentDate" required class="w-full border rounded p-2"></div>
+                        <div><label class="block text-sm font-medium mb-1">Reference / Receipt</label><input type="text" x-model="reference" maxlength="100" class="w-full border rounded p-2"></div>
+                        <div><label class="block text-sm font-medium mb-1">Notes</label><input type="text" x-model="notes" maxlength="500" class="w-full border rounded p-2"></div>
+                        <div class="md:col-span-2 bg-indigo-50 rounded p-3" x-show="selectedLoan"><div class="flex flex-wrap gap-6 text-sm"><span>Customer: <strong x-text="selectedLoan?.names"></strong></span><span>Loan SN: <strong x-text="selectedLoan?.sn"></strong></span><span>Outstanding: <strong x-text="formatMoney(selectedLoanBalance)"></strong></span></div></div>
+                        <div class="md:col-span-2"><button type="submit" :disabled="saving" class="bg-green-600 text-white px-5 py-2 rounded disabled:opacity-50" x-text="saving ? 'Saving payment...' : 'Save Installment Payment'"></button></div>
+                    </form>
+                </div>
+                <div class="bg-white p-6 rounded shadow">
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-4"><h2 class="text-xl font-semibold">Installment Transaction Register</h2><input type="search" x-model="search" placeholder="Search customer, loan SN or receipt" class="border rounded p-2"></div>
+                    <div class="flex flex-wrap gap-3 mb-4"><label class="text-sm">From <input type="date" x-model="startDate" class="border rounded p-2"></label><label class="text-sm">To <input type="date" x-model="endDate" class="border rounded p-2"></label><span class="text-sm self-center">Filtered total: <strong x-text="formatMoney(filteredTotal)"></strong></span></div>
+                    <div class="overflow-x-auto"><table class="min-w-full text-sm"><thead class="bg-gray-50"><tr><th class="p-2 text-left">Date</th><th class="p-2 text-left">Receipt</th><th class="p-2 text-left">Loan SN</th><th class="p-2 text-left">Customer</th><th class="p-2 text-right">Amount</th><th class="p-2 text-left">Reference</th><th class="p-2 text-left">Received By</th></tr></thead><tbody>
+                        <template x-for="payment in filteredPayments" :key="payment.id"><tr class="border-t"><td class="p-2" x-text="formatDate(payment.date)"></td><td class="p-2" x-text="payment.receiptNo || payment.id"></td><td class="p-2" x-text="payment.loanSN"></td><td class="p-2" x-text="payment.customerName"></td><td class="p-2 text-right" x-text="formatMoney(payment.amount)"></td><td class="p-2" x-text="payment.reference || '—'"></td><td class="p-2" x-text="payment.receivedByEmail || '—'"></td></tr></template>
+                        <tr x-show="filteredPayments.length === 0"><td colspan="7" class="p-4 text-center text-gray-500">No installment transactions found.</td></tr>
+                    </tbody><tfoot class="bg-gray-50 font-semibold"><tr><td colspan="4" class="p-2 text-right">Filtered Total</td><td class="p-2 text-right" x-text="formatMoney(filteredTotal)"></td><td colspan="2"></td></tr></tfoot></table></div>
                 </div>
             </div>
         </template>
