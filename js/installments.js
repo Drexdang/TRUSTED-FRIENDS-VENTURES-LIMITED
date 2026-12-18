@@ -99,8 +99,8 @@ document.addEventListener('alpine:init', () => {
                 ['Payment Date', 'Receipt No.', 'Loan SN', 'Customer', 'Amount (NGN)', 'Reference', 'Notes', 'Received By'],
                 ...rows.map(p => [this.formatDate(p.date), p.receiptNo || p.id, p.loanSN || '', p.customerName || '', Number(p.amount || 0).toFixed(2), p.reference || '', p.notes || '', p.receivedByEmail || ''])
             ];
-            const csv = data.map(row => row.map(value => this.escapeCsv(value)).join(',')).join('\\r\\n');
-            const blob = new Blob(['\\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const csv = data.map(row => row.map(value => this.escapeCsv(value)).join(',')).join('\r\n');
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob), link = document.createElement('a');
             link.href = url;
             link.download = 'installment-statement-' + this.selectedPersonName.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv';
