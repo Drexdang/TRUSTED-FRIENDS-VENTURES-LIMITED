@@ -11,6 +11,7 @@ document.addEventListener('alpine:init', () => {
         dueSoonDays: 7,
 
         init() {
+            if (this.authChangedHandler) return;
             this.authChangedHandler = event => this.startListening(event.detail ? event.detail.user : null);
             window.addEventListener('auth-changed', this.authChangedHandler);
             this.startListening(auth.currentUser);
