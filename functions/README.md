@@ -1,24 +1,21 @@
-# Loan penalty and email reminder service
+# Loan penalty assessment and admin-triggered email reminders
 
 ## What it does
-- Runs every day at 08:00 Africa/Lagos.
-- Applies a 10% monthly charge to the then-current outstanding balance for loans issued on/after 1 January 2027, beginning after each completed 30-day overdue period. Repayments reduce the balance used for the next charge.
-- Sends borrower email reminders at 30, 60 and 90 days after the repayment due date, only while a balance remains.
-- Uses borrower email addresses stored in the Borrowers register.
-- Records each reminder milestone in `emailReminderLogs` to prevent duplicate sends. Failed sends can be retried on the next scheduler run.
-- Sends through the Resend Email API. No SMTP host, port, username or password is required.
+- The daily backend job assesses the 10% monthly charge on the then-current outstanding balance for eligible loans issued on/after 1 January 2027, after each completed 30-day overdue period.
+- Email reminders are sent manually by an authorised administrator from **Admin → Outstanding Loan Email Reminders**.
+- The button sends a simple reminder to eligible borrowers with an outstanding balance, a linked borrower record, and a saved email address, once the repayment is at least 30 days overdue.
+- Each loan can receive at most one manually triggered reminder per Lagos calendar day. The administrator can run the button again on a later day.
+- The email includes borrower name, loan reference, due date, days overdue, outstanding balance, and company sign-off.
 
-## Where to enter email addresses
-1. Add each borrower's email in **Borrowers → Add/Edit Borrower → Email Address (for automatic reminders)**.
-2. Enter the company sender email, sender name, reply-to address and optional CC addresses in **Admin → Email Reminder Settings**.
-3. Enable automatic reminders after the Resend API key and sender domain are configured.
+## Configure borrower and sender details
+1. Save each borrower's email address in the Borrowers register.
+2. In Admin → Email Reminder Settings, enter the authorised Resend sender address. Set the reply-to address to the company's contact email if desired.
+3. The company display name defaults to Trusted Friends Ventures Limited.
 
-The settings document is stored in Firestore at `settings/emailReminders`. Borrower addresses are stored in each `borrowers/{borrowerId}` document.
+## One-time secure email provider setup
+The Resend API key must be stored as a Firebase Functions secret named `RESEND_API_KEY`. A GitHub Actions repository secret is not automatically available to Firebase Functions. Do not paste the key into source code, Firestore, or this chat.
 
-## Configure Resend securely
-1. Create an account at https://resend.com.
-2. In Resend, create an API key with sending permission. Verify the domain you intend to send from and configure the DNS records Resend supplies.
-3. From the project root, run:
+From the project root, run once:
 
 ```powershell
 firebase login
@@ -26,21 +23,19 @@ firebase use loan-manager-72782
 firebase functions:secrets:set RESEND_API_KEY
 ```
 
-When prompted, paste the Resend API key into the terminal. Do not put it in the application, source code, Firestore, GitHub, or this chat.
-
-For initial testing, Resend's onboarding sender may be used only within the restrictions shown in your Resend account. For real borrower notifications, use a verified sender domain and an address on that domain.
+Paste the replacement key only into the secure terminal prompt. Do not reuse an API key that was previously pasted into chat. Resend must authorise the sender address; use a verified sender identity for real borrower emails.
 
 ## Deploy
-The scheduled function requires the Firebase project to be on the Blaze (pay-as-you-go) plan because Cloud Scheduler / scheduled functions may incur charges.
+The Functions deployment requires the Firebase project to have billing enabled as required by Cloud Functions.
 
 ```powershell
 cd functions
 npm install
 cd ..
-firebase deploy --only functions:processLoanReminders
+firebase deploy --only functions
 ```
 
-After deployment, check Firebase Console → Functions and the function logs. In **Admin → Email Reminder Settings**, enter the verified sender address and enable reminders only after the API key is configured and a test delivery succeeds.
+After deployment, sign in as an administrator, open Admin, save the sender details, and use **Send Outstanding Loan Reminders**. The app displays sent, skipped, and failed counts.
 
-## Important accounting note
-For 2027+ loans, the scheduled backend is the source of truth for monthly penalties. Do not manually add the same automatic penalty again. Each completed 30-day overdue period is charged once; the charge is 10% of the outstanding balance immediately before that period's charge.
+## Duplicate protection and audit
+Manual sends are logged in `emailReminderLogs` with a per-loan/per-day key. A repeated click on the same day will not send a second email for the same loan. Failed sends can be retried by pressing the button again.
