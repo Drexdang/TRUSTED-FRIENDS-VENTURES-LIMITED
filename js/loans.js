@@ -71,8 +71,10 @@ document.addEventListener('alpine:init', () => {
         // Search filter (by name or SN)
         get filteredLoans() {
             const term = this.search.toLowerCase();
-            return this.loans.filter(l => 
-                l.names?.toLowerCase().includes(term) || l.sn?.toString().includes(term)
+            return this.loans.filter(loan =>
+                this.borrowerName(loan).toLowerCase().includes(term) ||
+                loan.names?.toLowerCase().includes(term) ||
+                loan.sn?.toString().includes(term)
             );
         },
 
