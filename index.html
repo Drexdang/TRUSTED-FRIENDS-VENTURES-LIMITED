@@ -125,100 +125,63 @@
         @keyframes cardFade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
         @keyframes orbFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(25px,30px,0)}}
         @media(max-width:760px){.login-shell{padding:14px}.login-layout{grid-template-columns:1fr;min-height:0;border-radius:20px}.login-brand-panel{display:none}.login-form-panel{padding:34px 24px}.mobile-brand-mark{display:grid;margin-bottom:28px}.login-card .eyebrow{margin-top:0}.login-copyright{margin-top:32px}nav .container{width:100%}}
-        /* Keep every nested application subsection on the same clean white surface. */
-        body [x-show="user"] .bg-gray-50,
-        body [x-show="user"] .bg-gray-100,
-        body [x-show="user"] .bg-slate-50,
-        body [x-show="user"] .bg-slate-100,
-        body [x-show="user"] .bg-zinc-50,
-        body [x-show="user"] .bg-neutral-50{
-            background-color:#fff!important;
+        /* Application content only: keep the dark navigation bar untouched. */
+        body > div.container[x-show="user"] {
+            color:#24384b;
         }
-        /* White subsection headers and table bands retain clear visual separation. */
-        body [x-show="user"] table thead,
-        body [x-show="user"] table tfoot{
-            background-color:#fff!important;
+        body > div.container[x-show="user"] h1,
+        body > div.container[x-show="user"] h2,
+        body > div.container[x-show="user"] h3,
+        body > div.container[x-show="user"] h4,
+        body > div.container[x-show="user"] label {
+            color:#142f49;
         }
-        body [x-show="user"] .border,
-        body [x-show="user"] .border-t,
-        body [x-show="user"] .border-b{
-            border-color:#e7edf3;
+        /* Subsection panels use a soft neutral surface, not a forced white wash. */
+        body > div.container[x-show="user"] .bg-gray-50,
+        body > div.container[x-show="user"] .bg-slate-50,
+        body > div.container[x-show="user"] .bg-zinc-50,
+        body > div.container[x-show="user"] .bg-neutral-50,
+        body > div.container[x-show="user"] .bg-stone-50 {
+            background-color:#f7f9fc!important;
         }
-        /* Make all light subsection/panel surfaces white across every module,
-           including the borrower installment statement and its report preview. */
-        body [x-show="user"] .bg-gray-50,
-        body [x-show="user"] .bg-gray-100,
-        body [x-show="user"] .bg-slate-50,
-        body [x-show="user"] .bg-slate-100,
-        body [x-show="user"] .bg-zinc-50,
-        body [x-show="user"] .bg-zinc-100,
-        body [x-show="user"] .bg-neutral-50,
-        body [x-show="user"] .bg-neutral-100,
-        body [x-show="user"] .bg-stone-50,
-        body [x-show="user"] .bg-stone-100,
-        body [x-show="user"] .bg-indigo-50,
-        body [x-show="user"] .bg-blue-50,
-        body [x-show="user"] .bg-cyan-50,
-        body [x-show="user"] .bg-teal-50,
-        body [x-show="user"] .bg-green-50,
-        body [x-show="user"] .bg-emerald-50,
-        body [x-show="user"] .bg-yellow-50,
-        body [x-show="user"] .bg-amber-50,
-        body [x-show="user"] .bg-orange-50,
-        body [x-show="user"] .bg-red-50,
-        body [x-show="user"] .bg-rose-50,
-        body [x-show="user"] .bg-pink-50,
-        body [x-show="user"] .bg-purple-50,
-        body [x-show="user"] .bg-violet-50,
-        body [x-show="user"] .bg-fuchsia-50{
-            background-color:#fff!important;
+        body > div.container[x-show="user"] .bg-gray-100,
+        body > div.container[x-show="user"] .bg-slate-100,
+        body > div.container[x-show="user"] .bg-zinc-100,
+        body > div.container[x-show="user"] .bg-neutral-100,
+        body > div.container[x-show="user"] .bg-stone-100 {
+            background-color:#eef3f8!important;
         }
-        body [x-show="user"] table,
-        body [x-show="user"] table thead,
-        body [x-show="user"] table tbody,
-        body [x-show="user"] table tfoot,
-        body [x-show="user"] table tr,
-        body [x-show="user"] table th,
-        body [x-show="user"] table td{
-            background-color:#fff!important;
+        body > div.container[x-show="user"] .border,
+        body > div.container[x-show="user"] .border-t,
+        body > div.container[x-show="user"] .border-b {
+            border-color:#dce5ee!important;
         }
-        body [x-show="user"] .text-gray-400,
-        body [x-show="user"] .text-gray-500,
-        body [x-show="user"] .text-gray-600,
-        body [x-show="user"] .text-slate-400,
-        body [x-show="user"] .text-slate-500,
-        body [x-show="user"] .text-slate-600{
-            color:#475569!important;
+        body > div.container[x-show="user"] .text-gray-400,
+        body > div.container[x-show="user"] .text-gray-500,
+        body > div.container[x-show="user"] .text-gray-600,
+        body > div.container[x-show="user"] .text-slate-400,
+        body > div.container[x-show="user"] .text-slate-500,
+        body > div.container[x-show="user"] .text-slate-600 {
+            color:#526579!important;
         }
-        /* Improve contrast for module headings and subsection navigation tabs. */
-        body [x-show="user"] h1,
-        body [x-show="user"] h2,
-        body [x-show="user"] h3,
-        body [x-show="user"] h4{
-            color:#102b46!important;
+        body > div.container[x-show="user"] table thead {
+            background:#edf3f8!important;
+            color:#29445d!important;
         }
-        body [x-show="user"] [x-show="page"] h1,
-        body [x-show="user"] [x-show="activeTab"] h2,
-        body [x-show="user"] [x-show="activeReport"] h2{
-            color:#102b46!important;
+        body > div.container[x-show="user"] table th {
+            color:#29445d!important;
         }
-        /* Tab labels in Expenses/Income/Equity and Reports remain legible
-           whether selected or not, without changing action-button colours. */
-        body [x-show="user"] button:not(.bg-indigo-600):not(.bg-blue-600):not(.bg-green-600):not(.bg-red-500):not(.bg-red-600):not(.login-submit){
+        body > div.container[x-show="user"] table tbody tr:hover {
+            background:#f2f7fc;
+        }
+        /* Only plain navigation/tab buttons receive dark text; action buttons retain their own contrast. */
+        body > div.container[x-show="user"] button:not([class*="bg-"]):not(.login-submit) {
             color:#173b59;
         }
-        body [x-show="user"] button.font-bold,
-        body [x-show="user"] button[class*="border-b-2"]{
-            color:#0b4f7c!important;
+        body > div.container[x-show="user"] button.font-bold,
+        body > div.container[x-show="user"] button[class*="border-b-2"] {
+            color:#075985!important;
             font-weight:750!important;
-        }
-        body [x-show="user"] .text-gray-400,
-        body [x-show="user"] .text-gray-500,
-        body [x-show="user"] .text-gray-600,
-        body [x-show="user"] .text-slate-400,
-        body [x-show="user"] .text-slate-500,
-        body [x-show="user"] .text-slate-600{
-            color:#475569!important;
         }
         @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
     </style>
