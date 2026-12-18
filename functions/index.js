@@ -109,21 +109,18 @@ exports.processLoanReminders = onSchedule({
 }, async () => {
   const settingsSnap = await db.collection('settings').doc('emailReminders').get();
   const settings = settingsSnap.exists ? settingsSnap.data() : {};
-  if (settings.enabled !== true) {
-    logger.info('Loan reminder emails are disabled in Admin settings.');
-    return;
+  const emailReady = settings.enabled === true && Boolean(
+    settings.fromEmail && SMTP_HOST.value() && SMTP_USER.value() && SMTP_PASS.value()
+  );
+  if (!emailReady) {
+    logger.info('Email delivery is disabled or SMTP is not configured; scheduled penalty assessment will still run.');
   }
-  if (!settings.fromEmail || !SMTP_HOST.value() || !SMTP_USER.value() || !SMTP_PASS.value()) {
-    logger.error('Reminder configuration is incomplete: set sender email and SMTP secrets.');
-    return;
-  }
-
-  const transporter = nodemailer.createTransport({
+  const transporter = emailReady ? nodemailer.createTransport({
     host: SMTP_HOST.value(),
     port: Number(SMTP_PORT.value() || 587),
     secure: Number(SMTP_PORT.value() || 587) === 465,
     auth: { user: SMTP_USER.value(), pass: SMTP_PASS.value() }
-  });
+  }) : null;
 
   const snapshot = await db.collection('loans').get();
   const now = new Date();
@@ -146,9 +143,11 @@ exports.processLoanReminders = onSchedule({
     balance = Number(updatedLoan.balance || 0);
     if (balance <= 0.005) { skipped++; continue; }
 
-    if (!REMINDER_MILESTONES.includes(daysOverdue)) { skipped++; continue; }
+    if (!transporter) { skipped++; continue; }
+    const milestoneDays = REMINDER_MILESTONES.filter(day => daysOverdue >= day).pop();
+    if (!milestoneDays) { skipped++; continue; }
 
-    const logRef = db.collection('emailReminderLogs').doc(`${doc.id}_${daysOverdue}`);
+    const logRef = db.collection('emailReminderLogs').doc(`${doc.id}_${milestoneDays}`);
     const logSnap = await logRef.get();
     if (logSnap.exists) { skipped++; continue; }
 
@@ -165,7 +164,7 @@ exports.processLoanReminders = onSchedule({
         const existing = await tx.get(logRef);
         if (existing.exists) throw new Error('REMINDER_ALREADY_RESERVED');
         tx.create(logRef, {
-          loanId: doc.id, borrowerId, milestoneDays: daysOverdue, recipient: to,
+          loanId: doc.id, borrowerId, milestoneDays, recipient: to,
           status: 'sending', createdAt: admin.firestore.FieldValue.serverTimestamp()
         });
       });
