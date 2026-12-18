@@ -786,6 +786,19 @@
                         <template x-for="payment in filteredPayments" :key="payment.id"><tr class="border-t"><td class="p-2" x-text="formatDate(payment.date)"></td><td class="p-2" x-text="payment.receiptNo || payment.id"></td><td class="p-2" x-text="payment.loanSN"></td><td class="p-2" x-text="payment.customerName"></td><td class="p-2 text-right" x-text="formatMoney(payment.amount)"></td><td class="p-2" x-text="payment.reference || '—'"></td><td class="p-2" x-text="payment.receivedByEmail || '—'"></td></tr></template>
                         <tr x-show="filteredPayments.length === 0"><td colspan="7" class="p-4 text-center text-gray-500">No installment transactions found.</td></tr>
                     </tbody><tfoot class="bg-gray-50 font-semibold"><tr><td colspan="4" class="p-2 text-right">Filtered Total</td><td class="p-2 text-right" x-text="formatMoney(filteredTotal)"></td><td colspan="2"></td></tr></tfoot></table></div>
+                <div class="bg-white p-6 rounded shadow">
+                    <h2 class="text-xl font-semibold mb-3">Installment Account by Loan</h2>
+                    <p class="text-sm text-gray-600 mb-3">Shows each loan's recorded installment receipts, total paid to date and current outstanding balance.</p>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-gray-50"><tr><th class="p-2 text-left">Loan SN</th><th class="p-2 text-left">Customer</th><th class="p-2 text-right">Installments Received</th><th class="p-2 text-right">Total Paid (incl. opening)</th><th class="p-2 text-right">Outstanding</th></tr></thead>
+                            <tbody>
+                                <template x-for="item in loanSummaries" :key="item.id"><tr class="border-t"><td class="p-2" x-text="item.sn"></td><td class="p-2" x-text="item.customerName"></td><td class="p-2 text-right" x-text="formatMoney(item.installmentPaid)"></td><td class="p-2 text-right" x-text="formatMoney(item.totalPaid)"></td><td class="p-2 text-right" x-text="formatMoney(item.outstanding)"></td></tr></template>
+                            </tbody>
+                            <tfoot class="bg-gray-50 font-semibold"><tr><td colspan="2" class="p-2 text-right">Totals</td><td class="p-2 text-right" x-text="formatMoney(loanSummaries.reduce((sum, item) => sum + item.installmentPaid, 0))"></td><td class="p-2 text-right" x-text="formatMoney(loanSummaries.reduce((sum, item) => sum + item.totalPaid, 0))"></td><td class="p-2 text-right" x-text="formatMoney(totalOutstanding)"></td></tr></tfoot>
+                        </table>
+                    </div>
+                </div>
                 </div>
             </div>
         </template>
