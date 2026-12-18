@@ -28,9 +28,6 @@ document.addEventListener('alpine:init', () => {
             manual_penalty: 0
         },
         editFormData: {},
-        nameSuggestions: [],
-        showSuggestions: false,
-        filteredNames: [],
 
         init() {
             this.loadLoans();
@@ -38,7 +35,6 @@ document.addEventListener('alpine:init', () => {
             this.unsubscribeLoans = db.collection('loans').orderBy('sn', 'asc').onSnapshot(snapshot => {
                 this.loadError = '';
                 this.loans = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                this.nameSuggestions = [...new Set(this.loans.map(l => l.names).filter(Boolean))];
             }, error => {
                 console.error('Loan records listener failed:', error);
                 this.loadError = error.code === 'permission-denied'
@@ -57,7 +53,6 @@ document.addEventListener('alpine:init', () => {
             try {
                 const snapshot = await db.collection('loans').orderBy('sn', 'asc').get();
                 this.loans = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                this.nameSuggestions = [...new Set(this.loans.map(l => l.names).filter(Boolean))];
                 this.loadError = '';
             } catch (error) {
                 console.error('Unable to load loan records:', error);
@@ -119,40 +114,20 @@ document.addEventListener('alpine:init', () => {
             return this.showAll ? filtered : filtered.slice(0, 5);
         },
 
-        // Autocomplete methods
-        filterNames() {
-            const input = this.formData.names.toLowerCase();
-            this.filteredNames = this.nameSuggestions.filter(name => 
-                name.toLowerCase().includes(input) && name.toLowerCase() !== input
-            ).slice(0, 10);
-        },
-        selectName(name) {
-            this.formData.names = name;
-            this.showSuggestions = false;
-        },
-        resetAutocomplete() {
-            this.filteredNames = [];
-            this.showSuggestions = false;
+        // Resolve a loan's borrower display name from the linked borrower record.
+        borrowerName(loan) {
+            const borrower = this.borrowers.find(item => item.id === loan?.borrowerId);
+            return borrower?.name || loan?.names || 'Unlinked legacy borrower';
         },
 
-        // NEW: Update client name when borrower is selected
         updateNameFromBorrower() {
-            if (this.formData.borrowerId) {
-                const selected = this.borrowers.find(b => b.id === this.formData.borrowerId);
-                if (selected) {
-                    this.formData.names = selected.name;
-                }
-            }
+            const selected = this.borrowers.find(b => b.id === this.formData.borrowerId);
+            this.formData.names = selected ? selected.name : '';
         },
 
-        // NEW: Update edit form name when borrower is selected in edit modal
         updateEditNameFromBorrower() {
-            if (this.editFormData.borrowerId) {
-                const selected = this.borrowers.find(b => b.id === this.editFormData.borrowerId);
-                if (selected) {
-                    this.editFormData.names = selected.name;
-                }
-            }
+            const selected = this.borrowers.find(b => b.id === this.editFormData.borrowerId);
+            if (selected) this.editFormData.names = selected.name;
         },
 
         resetForm() {
@@ -171,6 +146,12 @@ document.addEventListener('alpine:init', () => {
 
         async addLoan() {
             try {
+                const borrower = this.borrowers.find(b => b.id === this.formData.borrowerId);
+                if (!borrower) {
+                    showToast('Select a registered borrower before issuing a loan.', 'error');
+                    return;
+                }
+                this.formData.names = borrower.name;
                 const nextSN = await getNextLoanSN();
                 const amount = Number(this.formData.amount);
                 const rate = Number(this.formData.int_rate);
@@ -232,7 +213,7 @@ document.addEventListener('alpine:init', () => {
         editLoan(loan) {
             this.editingLoan = loan;
             this.editFormData = {
-                names: loan.names,
+                names: this.borrowerName(loan),
                 borrowerId: loan.borrowerId || '',
                 date: loan.date ? new Date(loan.date.seconds * 1000).toISOString().split('T')[0] : '',
                 amount: loan.amount,
@@ -248,6 +229,8 @@ document.addEventListener('alpine:init', () => {
 
         async updateLoan() {
             try {
+                const linkedBorrower = this.borrowers.find(b => b.id === this.editFormData.borrowerId);
+                const borrowerName = linkedBorrower?.name || this.editingLoan.names || this.editFormData.names || '';
                 const amount = Number(this.editFormData.amount);
                 const rate = Number(this.editFormData.int_rate);
                 const duration = Number(this.editFormData.duration);
@@ -270,7 +253,7 @@ document.addEventListener('alpine:init', () => {
                 }
 
                 await db.collection('loans').doc(this.editingLoan.id).update({
-                    names: this.editFormData.names,
+                    names: borrowerName,
                     borrowerId: this.editFormData.borrowerId || null,
                     date: firebase.firestore.Timestamp.fromDate(loanDate),
                     amount: amount,
@@ -294,12 +277,12 @@ document.addEventListener('alpine:init', () => {
                         category: 'Loan Overpayment',
                         amount: overpayment,
                         date: firebase.firestore.Timestamp.fromDate(loanDate),
-                        description: `Overpayment on loan SN ${this.editingLoan.sn} - ${this.editFormData.names}`
+                        description: `Overpayment on loan SN ${this.editingLoan.sn} - ${borrowerName}`
                     });
                     showToast(`Overpayment of ${formatCurrency(overpayment)} recorded as other income`);
                 }
 
-                await logAudit('UPDATE', 'loans', this.editingLoan.id, { sn: this.editingLoan.sn, changes: this.editFormData });
+                await logAudit('UPDATE', 'loans', this.editingLoan.id, { sn: this.editingLoan.sn, changes: { ...this.editFormData, names: borrowerName } });
                 showToast('Loan updated');
                 this.showEditForm = false;
                 this.editingLoan = null;
