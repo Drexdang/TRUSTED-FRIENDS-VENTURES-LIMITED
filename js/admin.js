@@ -30,27 +30,52 @@ document.addEventListener('alpine:init', () => {
             }
         },
         async createUser() {
-            if (!this.newEmail || !this.newPassword) {
+            const email = String(this.newEmail || '').trim().toLowerCase();
+            const password = String(this.newPassword || '');
+            if (!email || !password) {
                 showToast('Email and password required', 'error');
                 return;
             }
+            if (password.length < 8) {
+                showToast('Use a password with at least 8 characters.', 'error');
+                return;
+            }
+
+            let secondaryAuth = null;
             try {
-                const userCred = await auth.createUserWithEmailAndPassword(this.newEmail, this.newPassword);
+                // Create the account in a named secondary Firebase app so the
+                // currently signed-in administrator is not signed out.
+                const appName = 'trustedFriendsUserProvisioning';
+                let secondaryApp = firebase.apps.find(app => app.name === appName);
+                if (!secondaryApp) secondaryApp = firebase.initializeApp(firebaseConfig, appName);
+                secondaryAuth = secondaryApp.auth();
+
+                const userCred = await secondaryAuth.createUserWithEmailAndPassword(email, password);
                 await db.collection('users').doc(userCred.user.uid).set({
-                    email: this.newEmail,
+                    uid: userCred.user.uid,
+                    email,
                     role: 'admin',
-                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    createdBy: auth.currentUser ? auth.currentUser.uid : null
                 });
-                showToast('User created');
+
+                await secondaryAuth.signOut();
+                showToast('User created. Your administrator session remains active.');
                 this.newEmail = '';
                 this.newPassword = '';
-                this.loadUsers();
+                await this.loadUsers();
             } catch (error) {
-                showToast(error.message, 'error');
+                if (secondaryAuth) {
+                    try { await secondaryAuth.signOut(); } catch (signOutError) {
+                        console.warn('Secondary account sign-out failed:', signOutError);
+                    }
+                }
+                console.error('Admin user creation failed:', error);
+                showToast('User creation failed: ' + (error.message || 'Unknown error'), 'error');
             }
         },
         async deleteUser(userId, userUid) {
-            if (userUid === auth.currentUser?.uid) {
+            if (userId === auth.currentUser?.uid || userUid === auth.currentUser?.uid) {
                 showToast('Cannot delete yourself', 'error');
                 return;
             }
