@@ -2,15 +2,12 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
-const nodemailer = require('nodemailer');
+
 
 admin.initializeApp();
 const db = admin.firestore();
 
-const SMTP_HOST = defineSecret('SMTP_HOST');
-const SMTP_PORT = defineSecret('SMTP_PORT');
-const SMTP_USER = defineSecret('SMTP_USER');
-const SMTP_PASS = defineSecret('SMTP_PASS');
+const RESEND_API_KEY = defineSecret('RESEND_API_KEY');
 
 // Loan issue dates are stored from date-only inputs in UTC. The policy cutoff is 1 Jan 2027.
 const REMINDER_MILESTONES = [30, 60, 90];
@@ -104,23 +101,15 @@ exports.processLoanReminders = onSchedule({
   schedule: 'every day 08:00',
   timeZone: 'Africa/Lagos',
   region: 'africa-south1',
-  secrets: [SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS],
+  secrets: [RESEND_API_KEY],
   retryCount: 2
 }, async () => {
   const settingsSnap = await db.collection('settings').doc('emailReminders').get();
   const settings = settingsSnap.exists ? settingsSnap.data() : {};
-  const emailReady = settings.enabled === true && Boolean(
-    settings.fromEmail && SMTP_HOST.value() && SMTP_USER.value() && SMTP_PASS.value()
-  );
+  const emailReady = settings.enabled === true && Boolean(settings.fromEmail && RESEND_API_KEY.value());
   if (!emailReady) {
-    logger.info('Email delivery is disabled or SMTP is not configured; scheduled penalty assessment will still run.');
+    logger.info('Email delivery is disabled or Resend API key/sender address is not configured; scheduled penalty assessment will still run.');
   }
-  const transporter = emailReady ? nodemailer.createTransport({
-    host: SMTP_HOST.value(),
-    port: Number(SMTP_PORT.value() || 587),
-    secure: Number(SMTP_PORT.value() || 587) === 465,
-    auth: { user: SMTP_USER.value(), pass: SMTP_PASS.value() }
-  }) : null;
 
   const snapshot = await db.collection('loans').get();
   const now = new Date();
@@ -143,7 +132,7 @@ exports.processLoanReminders = onSchedule({
     balance = Number(updatedLoan.balance || 0);
     if (balance <= 0.005) { skipped++; continue; }
 
-    if (!transporter) { skipped++; continue; }
+    if (!emailReady) { skipped++; continue; }
     const milestoneDays = REMINDER_MILESTONES.filter(day => daysOverdue >= day).pop();
     if (!milestoneDays) { skipped++; continue; }
 
@@ -179,16 +168,30 @@ exports.processLoanReminders = onSchedule({
         borrowerName: borrower.name || loan.names,
         loan: { ...loan, id: doc.id }, dueDate, daysOverdue, balance, settings
       });
-      await transporter.sendMail({
-        from: settings.fromName ? `"${settings.fromName}" <${settings.fromEmail}>` : settings.fromEmail,
-        to,
-        cc: Array.isArray(settings.ccEmails) ? settings.ccEmails.filter(Boolean) : undefined,
-        replyTo: settings.replyTo || settings.fromEmail,
+      const payload = {
+        from: settings.fromName ? `${settings.fromName} <${settings.fromEmail}>` : settings.fromEmail,
+        to: [to],
         subject: mail.subject,
         text: mail.text,
-        html: mail.html
+        html: mail.html,
+        reply_to: settings.replyTo || settings.fromEmail
+      };
+      const cc = Array.isArray(settings.ccEmails) ? settings.ccEmails.map(v => String(v).trim()).filter(Boolean) : [];
+      if (cc.length) payload.cc = cc;
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${RESEND_API_KEY.value()}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
       });
-      await logRef.update({ status: 'sent', sentAt: admin.firestore.FieldValue.serverTimestamp() });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(`Resend API ${response.status}: ${result.message || result.name || JSON.stringify(result)}`);
+      }
+      if (!result.id) throw new Error('Resend API returned no email ID.');
+      await logRef.update({ status: 'sent', provider: 'resend', providerEmailId: result.id, sentAt: admin.firestore.FieldValue.serverTimestamp() });
       sent++;
     } catch (error) {
       await logRef.update({ status: 'failed', error: String(error.message || error), failedAt: admin.firestore.FieldValue.serverTimestamp() });
