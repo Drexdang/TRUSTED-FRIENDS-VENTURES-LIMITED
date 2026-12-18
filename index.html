@@ -183,6 +183,158 @@
             color:#075985!important;
             font-weight:750!important;
         }
+        /* Unified green-and-white visual theme across the application. */
+        :root {
+            --tf-ink:#14532d;
+            --tf-navy:#14532d;
+            --tf-blue:#15803d;
+            --tf-cyan:#22c55e;
+            --tf-line:#dcfce7;
+            --tf-muted:#166534;
+        }
+        body { background:#ffffff!important; color:#14532d!important; }
+        body:has(.login-shell) { background:#14532d!important; }
+        nav[x-show="user"] {
+            background:linear-gradient(110deg,#14532d 0%,#166534 55%,#15803d 100%)!important;
+            color:#ffffff!important;
+        }
+        nav[x-show="user"] h1,
+        nav[x-show="user"] p,
+        nav[x-show="user"] button { color:#ffffff!important; }
+        nav .flex.flex-wrap.gap-2.mt-2 button,
+        nav .flex.flex-wrap.gap-2.mt-2 button:hover,
+        nav .flex.flex-wrap.gap-2.mt-2 button.bg-indigo-700 {
+            color:#ffffff!important;
+            border-color:#ffffff55!important;
+            background-color:#166534!important;
+        }
+        nav .flex.flex-wrap.gap-2.mt-2 button.font-bold,
+        nav .flex.flex-wrap.gap-2.mt-2 button[class*="bg-indigo-700"] {
+            background:#22c55e!important;
+            color:#ffffff!important;
+        }
+        body > div.container[x-show="user"] { background:#ffffff!important; color:#14532d!important; }
+        body > div.container[x-show="user"] h1,
+        body > div.container[x-show="user"] h2,
+        body > div.container[x-show="user"] h3,
+        body > div.container[x-show="user"] h4,
+        body > div.container[x-show="user"] label { color:#14532d!important; }
+        body [x-show="user"] .bg-white,
+        body [x-show="user"] .bg-gray-50,
+        body [x-show="user"] .bg-gray-100,
+        body [x-show="user"] .bg-slate-50,
+        body [x-show="user"] .bg-slate-100,
+        body [x-show="user"] .bg-zinc-50,
+        body [x-show="user"] .bg-neutral-50,
+        body [x-show="user"] .bg-stone-50,
+        body [x-show="user"] .bg-indigo-50,
+        body [x-show="user"] .bg-blue-50,
+        body [x-show="user"] .bg-cyan-50,
+        body [x-show="user"] .bg-teal-50,
+        body [x-show="user"] .bg-green-50,
+        body [x-show="user"] .bg-emerald-50,
+        body [x-show="user"] .bg-yellow-50,
+        body [x-show="user"] .bg-amber-50,
+        body [x-show="user"] .bg-orange-50,
+        body [x-show="user"] .bg-red-50,
+        body [x-show="user"] .bg-rose-50,
+        body [x-show="user"] .bg-pink-50,
+        body [x-show="user"] .bg-purple-50,
+        body [x-show="user"] .bg-violet-50,
+        body [x-show="user"] .bg-fuchsia-50 {
+            background-color:#ffffff!important;
+            color:#14532d!important;
+        }
+        body [x-show="user"] .bg-indigo-600,
+        body [x-show="user"] .bg-blue-600,
+        body [x-show="user"] .bg-teal-600,
+        body [x-show="user"] .bg-emerald-600,
+        body [x-show="user"] .bg-green-600,
+        body [x-show="user"] .bg-green-700,
+        body [x-show="user"] .bg-red-500,
+        body [x-show="user"] .bg-red-600,
+        body [x-show="user"] .bg-yellow-500,
+        body [x-show="user"] .bg-amber-500,
+        body [x-show="user"] .bg-orange-500,
+        body [x-show="user"] .bg-purple-600,
+        body [x-show="user"] .bg-pink-600 {
+            background:linear-gradient(110deg,#166534,#16a34a)!important;
+            color:#ffffff!important;
+        }
+        body [x-show="user"] button[class*="bg-"],
+        body [x-show="user"] button[class*="bg-"] span { color:#ffffff!important; }
+        body [x-show="user"] .text-indigo-600,
+        body [x-show="user"] .text-blue-600,
+        body [x-show="user"] .text-teal-600,
+        body [x-show="user"] .text-emerald-600,
+        body [x-show="user"] .text-green-600,
+        body [x-show="user"] .text-green-700,
+        body [x-show="user"] .text-red-500,
+        body [x-show="user"] .text-red-600,
+        body [x-show="user"] .text-yellow-600,
+        body [x-show="user"] .text-amber-600,
+        body [x-show="user"] .text-orange-600,
+        body [x-show="user"] .text-purple-600,
+        body [x-show="user"] .text-pink-600,
+        body [x-show="user"] .text-gray-400,
+        body [x-show="user"] .text-gray-500,
+        body [x-show="user"] .text-gray-600,
+        body [x-show="user"] .text-slate-400,
+        body [x-show="user"] .text-slate-500,
+        body [x-show="user"] .text-slate-600 { color:#166534!important; }
+        body [x-show="user"] input:not([type=checkbox]),
+        body [x-show="user"] select,
+        body [x-show="user"] textarea {
+            background:#ffffff!important;
+            color:#14532d!important;
+            border-color:#86b98e!important;
+        }
+        body [x-show="user"] input:focus,
+        body [x-show="user"] select:focus,
+        body [x-show="user"] textarea:focus {
+            border-color:#16a34a!important;
+            box-shadow:0 0 0 4px #16a34a24!important;
+        }
+        body [x-show="user"] table,
+        body [x-show="user"] table tbody,
+        body [x-show="user"] table tr,
+        body [x-show="user"] table td { background:#ffffff!important; color:#14532d!important; }
+        body [x-show="user"] table thead,
+        body [x-show="user"] table tfoot { background:#f0fdf4!important; color:#14532d!important; }
+        body [x-show="user"] table th { color:#14532d!important; }
+        body [x-show="user"] table tbody tr:hover { background:#f0fdf4!important; }
+        body [x-show="user"] .border,
+        body [x-show="user"] .border-t,
+        body [x-show="user"] .border-b { border-color:#bbf7d0!important; }
+        body [x-show="user"] button:not([class*="bg-"]) { color:#166534!important; }
+        body [x-show="user"] button.font-bold,
+        body [x-show="user"] button[class*="border-b-2"] { color:#15803d!important; }
+        .login-shell {
+            background:radial-gradient(ellipse at 15% 10%,#22c55e 0%,transparent 36%),
+                       radial-gradient(ellipse at 90% 90%,#166534 0%,transparent 38%),
+                       linear-gradient(135deg,#14532d,#166534 58%,#15803d)!important;
+            color:#ffffff!important;
+        }
+        .login-brand-panel { background:linear-gradient(145deg,#14532ddd,#166534bb)!important; }
+        .login-brand-panel h1,
+        .login-feature-list strong,
+        .brand-footer,
+        .brand-footer span { color:#ffffff!important; }
+        .login-brand-panel h1 span,
+        .eyebrow { color:#bbf7d0!important; }
+        .login-form-panel { background:#ffffff!important; color:#14532d!important; }
+        .login-card h2,
+        .login-form label { color:#14532d!important; }
+        .login-subtitle,
+        .login-security,
+        .login-copyright { color:#166534!important; }
+        .login-form input { background:#ffffff!important;color:#14532d!important;border-color:#86b98e!important; }
+        .login-submit {
+            background:linear-gradient(110deg,#166534,#16a34a)!important;
+            color:#ffffff!important;
+        }
+        .forgot-link { color:#15803d!important; }
+        .brand-mark,.mobile-brand-mark { background:linear-gradient(135deg,#dcfce7,#86efac)!important;color:#14532d!important; }
         @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
     </style>
 </head>
