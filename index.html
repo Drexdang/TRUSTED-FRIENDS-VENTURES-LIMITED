@@ -125,6 +125,25 @@
         @keyframes cardFade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
         @keyframes orbFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(25px,30px,0)}}
         @media(max-width:760px){.login-shell{padding:14px}.login-layout{grid-template-columns:1fr;min-height:0;border-radius:20px}.login-brand-panel{display:none}.login-form-panel{padding:34px 24px}.mobile-brand-mark{display:grid;margin-bottom:28px}.login-card .eyebrow{margin-top:0}.login-copyright{margin-top:32px}nav .container{width:100%}}
+        /* Keep every nested application subsection on the same clean white surface. */
+        body [x-show="user"] .bg-gray-50,
+        body [x-show="user"] .bg-gray-100,
+        body [x-show="user"] .bg-slate-50,
+        body [x-show="user"] .bg-slate-100,
+        body [x-show="user"] .bg-zinc-50,
+        body [x-show="user"] .bg-neutral-50{
+            background-color:#fff!important;
+        }
+        /* White subsection headers and table bands retain clear visual separation. */
+        body [x-show="user"] table thead,
+        body [x-show="user"] table tfoot{
+            background-color:#fff!important;
+        }
+        body [x-show="user"] .border,
+        body [x-show="user"] .border-t,
+        body [x-show="user"] .border-b{
+            border-color:#e7edf3;
+        }
         @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
     </style>
 </head>
