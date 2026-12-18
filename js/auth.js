@@ -4,6 +4,29 @@ function login(email, password) {
         .catch(err => showToast(err.message, 'error'));
 }
 
+function sendPasswordReset(email) {
+    const normalizedEmail = String(email || '').trim();
+    if (!normalizedEmail) {
+        showToast('Enter your account email address first.', 'error');
+        return Promise.resolve(false);
+    }
+    return auth.sendPasswordResetEmail(normalizedEmail)
+        .then(() => {
+            showToast('If the account exists, a password-reset email has been sent. Check your inbox and spam folder.');
+            return true;
+        })
+        .catch(err => {
+            console.error('Password reset request failed:', err);
+            const messages = {
+                'auth/invalid-email': 'Enter a valid email address.',
+                'auth/too-many-requests': 'Too many requests. Please wait and try again.',
+                'auth/network-request-failed': 'Network error. Check your connection and try again.'
+            };
+            showToast(messages[err.code] || 'Unable to send the reset email. Please try again later.', 'error');
+            return false;
+        });
+}
+
 function logout() {
     return auth.signOut().then(() => showToast('Logged out'));
 }
@@ -29,5 +52,6 @@ auth.onAuthStateChanged(async user => {
 });
 
 window.login = login;
+window.sendPasswordReset = sendPasswordReset;
 window.logout = logout;
 window.isAdmin = isAdmin;
