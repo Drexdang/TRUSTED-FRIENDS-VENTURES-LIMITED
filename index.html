@@ -390,9 +390,9 @@
             </div>
             <div class="flex flex-wrap gap-2 mt-2 app-primary-nav" aria-label="Main navigation">
                 <button @click="page='dashboard'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='dashboard'}"><span class="nav-symbol" aria-hidden="true">▦</span>Dashboard</button>
+                <button @click="page='borrowers'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='borrowers'}"><span class="nav-symbol" aria-hidden="true">♙</span>Borrowers</button>
                 <button @click="page='loans'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='loans'}"><span class="nav-symbol" aria-hidden="true">▣</span>Loans</button>
                 <button @click="page='expenses'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='expenses'}"><span class="nav-symbol" aria-hidden="true">↗</span>Expenses</button>
-                <button @click="page='borrowers'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='borrowers'}"><span class="nav-symbol" aria-hidden="true">♙</span>Borrowers</button>
                 <button @click="page='installments'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='installments'}"><span class="nav-symbol" aria-hidden="true">⇄</span>Installment Account</button>
                 <button @click="page='admin'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='admin'}" x-show="isAdmin"><span class="nav-symbol" aria-hidden="true">⚙</span>Admin</button>
                 <button @click="page='reports'" class="hover:underline px-2 py-1" :class="{'font-bold bg-indigo-700 rounded': page==='reports'}"><span class="nav-symbol" aria-hidden="true">▤</span>Reports</button>
