@@ -329,6 +329,72 @@ document.addEventListener('alpine:init', () => {
             return '"' + text.replace(/"/g, '""') + '"';
         },
 
+        downloadStatementFile(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            // Do not revoke immediately: some browsers need time to begin the download.
+            window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+        },
+
+        getPersonStatementFilename(extension) {
+            const safeName = String(this.selectedPersonName || 'borrower')
+                .normalize('NFKD')
+                .replace(/[^a-z0-9]+/gi, '-')
+                .replace(/^-+|-+$/g, '')
+                .toLowerCase() || 'borrower';
+            return 'installment-statement-' + safeName + '.' + extension;
+        },
+
+        exportPersonCSV() {
+            if (!this.showPersonReport || !this.selectedPersonName) {
+                showToast('Preview a borrower statement before downloading the CSV.', 'error');
+                return;
+            }
+            const payments = this.selectedPersonPayments;
+            if (!payments.length) {
+                showToast('There are no installment payments to include in this statement.', 'error');
+                return;
+            }
+
+            try {
+                const rows = [
+                    ['TRUSTED FRIENDS VENTURES LIMITED'],
+                    ['Individual Borrower Installment Statement'],
+                    ['Borrower', this.selectedPersonName],
+                    ['Generated', new Date().toLocaleString('en-NG')],
+                    ['Number of Payments', payments.length],
+                    ['Total Received (NGN)', Number(this.selectedPersonTotal || 0).toFixed(2)],
+                    [],
+                    ['Payment Date', 'Receipt No.', 'Loan SN', 'Amount (NGN)', 'Reference', 'Received By', 'Notes']
+                ];
+                payments.forEach(payment => rows.push([
+                    this.formatDate(payment.date),
+                    payment.receiptNo || payment.id || '',
+                    payment.loanSN || '',
+                    Number(payment.amount || 0).toFixed(2),
+                    payment.reference || '',
+                    payment.receivedByEmail || '',
+                    payment.notes || ''
+                ]));
+                rows.push([]);
+                rows.push(['', '', 'TOTAL RECEIVED (NGN)', Number(this.selectedPersonTotal || 0).toFixed(2)]);
+
+                const csv = rows.map(row => row.map(value => this.escapeCsv(value)).join(',')).join('\r\n');
+                const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+                this.downloadStatementFile(blob, this.getPersonStatementFilename('csv'));
+                showToast('Borrower statement CSV download started.');
+            } catch (error) {
+                console.error('Borrower installment CSV export failed:', error);
+                showToast('Unable to download CSV: ' + (error && error.message ? error.message : 'Unknown error'), 'error');
+            }
+        },
+
         exportPersonPDF() {
             if (!this.showPersonReport || !this.selectedPersonName) {
                 showToast('Preview a borrower statement before downloading the PDF.', 'error');
@@ -340,20 +406,13 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
             if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
-                showToast('PDF library is unavailable. Refresh the page and try again.', 'error');
+                showToast('PDF library did not load. Check your internet connection, refresh, and try again.', 'error');
                 return;
             }
 
             try {
                 const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
                 const pageWidth = doc.internal.pageSize.getWidth();
-                const generatedAt = new Date();
-                const safeName = this.selectedPersonName
-                    .normalize('NFKD')
-                    .replace(/[^a-z0-9]+/gi, '-')
-                    .replace(/^-+|-+$/g, '')
-                    .toLowerCase() || 'borrower';
-
                 doc.setFont('helvetica', 'bold');
                 doc.setFontSize(16);
                 doc.text('TRUSTED FRIENDS VENTURES LIMITED', 14, 16);
@@ -362,7 +421,7 @@ document.addEventListener('alpine:init', () => {
                 doc.text('Individual Borrower Installment Statement', 14, 24);
                 doc.setFontSize(10);
                 doc.text('Borrower: ' + this.selectedPersonName, 14, 32);
-                doc.text('Generated: ' + generatedAt.toLocaleString('en-NG'), 14, 39);
+                doc.text('Generated: ' + new Date().toLocaleString('en-NG'), 14, 39);
                 doc.text('Number of payments: ' + payments.length, 14, 46);
                 doc.setFont('helvetica', 'bold');
                 doc.text('Total received: NGN ' + Number(this.selectedPersonTotal || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), pageWidth - 14, 46, { align: 'right' });
@@ -371,23 +430,21 @@ document.addEventListener('alpine:init', () => {
                     this.formatDate(payment.date),
                     String(payment.receiptNo || payment.id || ''),
                     String(payment.loanSN || ''),
-                    'NGN ' + Number(payment.amount || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                    Number(payment.amount || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
                     String(payment.reference || ''),
                     String(payment.receivedByEmail || '')
                 ]);
-
                 if (typeof doc.autoTable !== 'function') {
-                    showToast('PDF table extension is unavailable. Refresh the page and try again.', 'error');
+                    showToast('PDF table extension did not load. Refresh the page and try again.', 'error');
                     return;
                 }
-
                 doc.autoTable({
                     startY: 53,
                     head: [['Payment Date', 'Receipt No.', 'Loan SN', 'Amount (NGN)', 'Reference', 'Received By']],
                     body,
                     foot: [[
                         { content: 'TOTAL RECEIVED', colSpan: 3, styles: { halign: 'right', fontStyle: 'bold' } },
-                        { content: 'NGN ' + Number(this.selectedPersonTotal || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), styles: { fontStyle: 'bold', halign: 'right' } },
+                        { content: Number(this.selectedPersonTotal || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), styles: { fontStyle: 'bold', halign: 'right' } },
                         { content: '', colSpan: 2 }
                     ]],
                     showFoot: 'lastPage',
@@ -406,11 +463,12 @@ document.addEventListener('alpine:init', () => {
                     doc.text('Page ' + page + ' of ' + pageCount, pageWidth - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' });
                 }
 
-                doc.save('installment-statement-' + safeName + '.pdf');
-                showToast('Borrower installment statement PDF generated.');
+                const pdfBlob = doc.output('blob');
+                this.downloadStatementFile(pdfBlob, this.getPersonStatementFilename('pdf'));
+                showToast('Borrower statement PDF download started.');
             } catch (error) {
                 console.error('Borrower installment PDF export failed:', error);
-                showToast('Unable to generate PDF: ' + (error && error.message ? error.message : 'Unknown error'), 'error');
+                showToast('Unable to download PDF: ' + (error && error.message ? error.message : 'Unknown error'), 'error');
             }
         },
 
