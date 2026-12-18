@@ -2,6 +2,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('reports', () => ({
         activeReport: 'client',
         loans: [],
+        installments: [],
         expenses: [],
         income: [],
         equityTransactions: [],
@@ -38,6 +39,18 @@ document.addEventListener('alpine:init', () => {
             // Set up real-time listeners
             db.collection('loans').onSnapshot(snap => {
                 this.loans = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                if (this.selectedLoan) {
+                    this.selectedLoan = this.loans.find(loan => loan.id === this.selectedLoan.id) || null;
+                }
+            }, error => {
+                console.error('Loan report listener failed:', error);
+                showToast('Unable to refresh loan reports. Check database permissions.', 'error');
+            });
+            db.collection('installments').orderBy('date', 'desc').onSnapshot(snap => {
+                this.installments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            }, error => {
+                console.error('Installment report listener failed:', error);
+                showToast('Installment history is unavailable. Check Firestore permissions for installments.', 'error');
             });
             db.collection('expenses').onSnapshot(snap => this.expenses = snap.docs.map(d => ({ id: d.id, ...d.data() })));
             db.collection('otherIncome').onSnapshot(snap => this.income = snap.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -55,6 +68,16 @@ document.addEventListener('alpine:init', () => {
             this.expenses = expSnap.docs.map(d => ({ id: d.id, ...d.data() }));
             this.income = incSnap.docs.map(d => ({ id: d.id, ...d.data() }));
             this.equityTransactions = eqSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        },
+
+        get selectedLoanPayments() {
+            if (!this.selectedLoan) return [];
+            return this.installments.filter(payment => payment.loanId === this.selectedLoan.id)
+                .sort((a, b) => {
+                    const dateA = a.date?.toDate ? a.date.toDate() : new Date(a.date || 0);
+                    const dateB = b.date?.toDate ? b.date.toDate() : new Date(b.date || 0);
+                    return dateB - dateA;
+                });
         },
 
         searchLoan() {
