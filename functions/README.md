@@ -3,13 +3,15 @@
 ## What it does
 - The daily backend job assesses the 10% monthly charge on the then-current outstanding balance for eligible loans issued on/after 1 January 2027, after each completed 30-day overdue period.
 - Email reminders are sent manually by an authorised administrator from **Admin → Outstanding Loan Email Reminders**.
-- The button sends a simple reminder to eligible borrowers with an outstanding balance, a linked borrower record, and a saved email address, once the repayment is at least 30 days overdue.
-- Each loan can receive at most one manually triggered reminder per Lagos calendar day. The administrator can run the button again on a later day.
-- The email includes borrower name, loan reference, due date, days overdue, outstanding balance, and company sign-off.
+- From 1 January 2027, the button scans all loans and selects borrowers with a positive outstanding balance and a linked borrower email, based on the repayment due date.
+- 30–59 days overdue: first reminder. 60–89 days overdue: second reminder. 90+ days overdue: final reminder.
+- Each loan can receive each milestone once. Repeated button clicks do not resend a milestone already sent. If an earlier stage was missed, the current applicable stage is sent; older missed stages are not sent in a burst.
+- Each stage has its own saved subject and message template in `functions/index.js`, including borrower name, loan reference, due date, actual days overdue, outstanding balance, and company sign-off.
+- The response reports total sent/skipped/failed and the number sent at each milestone.
 
 ## Configure borrower and sender details
 1. Save each borrower's email address in the Borrowers register.
-2. In Admin → Email Reminder Settings, enter the authorised Resend sender address. Set the reply-to address to the company's contact email if desired.
+2. Admin → Email Reminder Settings defaults the sender and reply-to address to `trustedfriendsventuresltd@gmail.com`. The address is used as the requested company sender. Resend must authorise the sender identity; Resend generally requires a verified sending domain, so a Gmail address may be rejected. Do not assume delivery until the sender is accepted by Resend.
 3. The company display name defaults to Trusted Friends Ventures Limited.
 
 ## One-time secure email provider setup
