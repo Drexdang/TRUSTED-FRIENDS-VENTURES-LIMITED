@@ -1523,15 +1523,16 @@
                 <!-- Admin-triggered outstanding loan reminders -->
                 <div class="bg-white p-6 rounded shadow border-l-4 border-green-700">
                     <h2 class="text-xl font-bold mb-2 text-green-800">Outstanding Loan Email Reminders</h2>
-                    <p class="text-sm text-gray-600 mb-4">Send reminders on demand to borrowers with eligible outstanding loans. Available for loans issued from 1 January 2027 that are at least 30 days past their repayment due date and have a registered borrower email.</p>
+                    <p class="text-sm text-gray-600 mb-4">From 1 January 2027, scan all loans with outstanding balances and send the correct notice based on days past the repayment due date: 30–59 days, 60–89 days, or 90+ days. Each loan receives each stage only once.</p>
                     <button type="button" @click="sendOutstandingReminders" :disabled="sendingReminders" class="bg-green-700 hover:bg-green-800 disabled:opacity-60 text-white font-semibold px-6 py-3 rounded">
                         <span x-show="!sendingReminders">Send Outstanding Loan Reminders</span>
                         <span x-show="sendingReminders">Sending reminders… Please wait</span>
                     </button>
-                    <p class="text-xs text-gray-500 mt-2">You can run this once each day. Each eligible loan is protected against duplicate sends on the same day.</p>
+                    <p class="text-xs text-gray-500 mt-2">Repeated clicks will not resend a stage already sent. A loan can receive one 30-day, one 60-day and one 90-day notice as it ages.</p>
                     <div x-show="reminderDispatchResult" x-cloak class="mt-4 rounded bg-green-50 border border-green-200 p-3 text-sm">
                         <p><strong>Last dispatch:</strong> <span x-text="reminderDispatchResult?.sendDate"></span></p>
                         <p>Sent: <strong x-text="reminderDispatchResult?.sent"></strong> · Skipped: <strong x-text="reminderDispatchResult?.skipped"></strong> · Failed: <strong x-text="reminderDispatchResult?.failed"></strong></p>
+                        <p class="mt-1">30-day notices: <strong x-text="reminderDispatchResult?.stageCounts?.[30] ?? 0"></strong> · 60-day notices: <strong x-text="reminderDispatchResult?.stageCounts?.[60] ?? 0"></strong> · 90-day notices: <strong x-text="reminderDispatchResult?.stageCounts?.[90] ?? 0"></strong></p>
                         <template x-if="reminderDispatchResult?.failures?.length">
                             <ul class="list-disc pl-5 mt-2"><template x-for="(item, index) in reminderDispatchResult.failures" :key="index"><li x-text="item.loan + ': ' + item.message"></li></template></ul>
                         </template>
@@ -1541,13 +1542,13 @@
                 <!-- Automated Loan Email Reminder Settings -->
                 <div class="bg-white p-6 rounded shadow border-l-4 border-green-700">
                     <h2 class="text-xl font-bold mb-2 text-green-800">Email Reminder Settings</h2>
-                    <p class="text-sm text-gray-600 mb-4">Configure the company sender address and optional copy recipients. SMTP credentials are configured securely in Firebase Functions Secret Manager, never in this page.</p>
+                    <p class="text-sm text-gray-600 mb-4">Company sender defaults to trustedfriendsventuresltd@gmail.com. The sending provider must authorise this sender address before delivery. The Resend API key is stored securely in Firebase Functions Secret Manager, never on this page.</p>
                     <form @submit.prevent="saveEmailReminderSettings" class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <label class="block">Company / Sender Name
                             <input type="text" x-model="emailReminderSettings.fromName" class="w-full border p-2 rounded" placeholder="Trusted Friends Ventures Limited">
                         </label>
                         <label class="block">Sender Email Address *
-                            <input type="email" x-model="emailReminderSettings.fromEmail" class="w-full border p-2 rounded" placeholder="collections@yourcompany.com" required>
+                            <input type="email" x-model="emailReminderSettings.fromEmail" class="w-full border p-2 rounded" placeholder="trustedfriendsventuresltd@gmail.com" required>
                         </label>
                         <label class="block">Reply-to Email
                             <input type="email" x-model="emailReminderSettings.replyTo" class="w-full border p-2 rounded" placeholder="Optional">
