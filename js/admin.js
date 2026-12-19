@@ -6,7 +6,7 @@ document.addEventListener('alpine:init', () => {
         equityOwners: ['Owner 1', 'Owner 2', 'Owner 3', 'Owner 4'],
         emailReminderSettings: {
             enabled: false, fromName: 'Trusted Friends Ventures Limited',
-            fromEmail: '', replyTo: '', ccEmails: [],
+            fromEmail: 'trustedfriendsventuresltd@gmail.com', replyTo: 'trustedfriendsventuresltd@gmail.com', ccEmails: [],
             companyName: 'Trusted Friends Ventures Limited',
             signature: 'Regards, Collections Department'
         },
@@ -46,6 +46,8 @@ document.addEventListener('alpine:init', () => {
                 if (snap.exists) {
                     const data = snap.data();
                     this.emailReminderSettings = { ...this.emailReminderSettings, ...data };
+                    if (!this.emailReminderSettings.fromEmail) this.emailReminderSettings.fromEmail = 'trustedfriendsventuresltd@gmail.com';
+                    if (!this.emailReminderSettings.replyTo) this.emailReminderSettings.replyTo = 'trustedfriendsventuresltd@gmail.com';
                     this.ccEmailsInput = (data.ccEmails || []).join(', ');
                 }
             } catch (error) {
@@ -55,7 +57,7 @@ document.addEventListener('alpine:init', () => {
         },
         async sendOutstandingReminders() {
             if (this.sendingReminders) return;
-            if (!confirm('Send an email reminder now to every eligible borrower with an outstanding loan balance? Each loan will receive at most one reminder per day.')) return;
+            if (!confirm('Send an email reminder now to every eligible borrower with an outstanding loan balance? Each loan receives one 30-day, one 60-day and one 90-day reminder at most.')) return;
             this.sendingReminders = true;
             this.reminderDispatchResult = null;
             try {
@@ -92,7 +94,7 @@ document.addEventListener('alpine:init', () => {
                 };
                 await db.collection('settings').doc('emailReminders').set(payload, { merge: true });
                 this.emailReminderSettings = { ...this.emailReminderSettings, ...payload };
-                showToast('Email reminder settings saved. Your sender details are saved. The secure Resend key is required once in Firebase to send emails.');
+                showToast('Email reminder settings saved. Confirm that this sender address is authorised in Resend before sending.');
             } catch (error) {
                 console.error('Saving reminder settings failed:', error);
                 showToast('Unable to save email reminder settings: ' + error.message, 'error');
