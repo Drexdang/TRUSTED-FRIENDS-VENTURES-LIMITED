@@ -35,6 +35,11 @@ function getDueDate(loan) {
   return due;
 }
 
+function isValidEmail(value) {
+  const parts = String(value || '').trim().split('@');
+  return parts.length === 2 && parts[0].length > 0 && parts[1].includes('.') && !parts[1].startsWith('.') && !parts[1].endsWith('.');
+}
+
 function money(value) {
   return '₦' + Number(value || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -259,7 +264,7 @@ exports.sendOutstandingLoanReminders = onCall({
   const settingsSnap = await db.collection('settings').doc('emailReminders').get();
   const settings = settingsSnap.exists ? settingsSnap.data() : {};
   const fromEmail = String(settings.fromEmail || 'trustedfriendsventuresltd@gmail.com').trim();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fromEmail)) {
+  if (!isValidEmail(fromEmail)) {
     throw new HttpsError('failed-precondition', 'The company sender email address is invalid.');
   }
   let apiKey;
@@ -301,7 +306,7 @@ exports.sendOutstandingLoanReminders = onCall({
     const borrowerSnap = await db.collection('borrowers').doc(borrowerId).get();
     const borrower = borrowerSnap.exists ? borrowerSnap.data() : null;
     const to = String(borrower?.email || '').trim();
-    if (!to || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to)) { skipped++; continue; }
+    if (!to || !isValidEmail(to)) { skipped++; continue; }
 
     try {
       const reserved = await db.runTransaction(async tx => {
